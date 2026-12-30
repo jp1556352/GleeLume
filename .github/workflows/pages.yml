@@ -25,7 +25,11 @@ concurrency:
 jobs:
   deploy:
     name: Build and deploy static site
-    runs-on: ubuntu-latest
+    # Temporarily pinned to the repository's self-hosted runner label while
+    # GitHub-hosted runners were not accepting jobs for this new repository.
+    # The assembly step is cross-platform Node, so this can return to
+    # `ubuntu-latest` at any time (see docs/DEPLOYMENT.md).
+    runs-on: [self-hosted, wrenfield]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
