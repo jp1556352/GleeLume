@@ -3,6 +3,10 @@ name: Deploy GleeLume static site to GitHub Pages
 # Publishes only the static front end (hub + mystery game pages + shared modules
 # + assets). The authoritative multiplayer server in server/ is NOT deployed by
 # this workflow; see docs/DEPLOYMENT.md for the Node backend.
+#
+# The assembly step is a plain Node script (tools/assemble-site.mjs) so this
+# workflow runs on GitHub-hosted Linux runners and on a temporary self-hosted
+# Windows runner alike.
 
 on:
   push:
@@ -30,14 +34,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Assemble publish folder
-        run: |
-          set -euo pipefail
-          mkdir -p _site
-          cp index.html hub.css hub.js favicon.ico _site/
-          cp -r assets mystery shared _site/
-          # The game server and tools are not static content.
-          rm -rf _site/mystery/vendor/.DS_Store || true
-          find _site -name '.DS_Store' -delete || true
+        run: node tools/assemble-site.mjs
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

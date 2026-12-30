@@ -11,3 +11,6 @@ Thumbs.db
 
 # Local test output
 tools/artifacts/
+
+# Local Pages assembly output
+_site/
