@@ -173,7 +173,34 @@ Notes:
 
 ## Current deployment status
 
-See `docs/ISSUES.md` (issue DEP-1) and the Word issue report for the latest status.
-At the time of writing, no public Node backend has been deployed (the repository
-owner's hosting credentials are required), so public multiplayer is pending an
-owner action; local and self-hosted play works with the commands above.
+- **GitHub Pages is enabled** for `https://jp1556352.github.io/GleeLume/`
+  (source `main` / root initially, then switched to the **GitHub Actions**
+  build type with `.github/workflows/pages.yml`, which assembles `_site/` via
+  `tools/assemble-site.mjs` and runs the official configure/upload/deploy
+  Pages actions).
+- **First deployment was not executed by GitHub during the build session.**
+  The legacy Pages builds stayed in `building` (the first README-only build
+  was marked errored only when a newer push superseded it), and every Actions
+  run stayed `queued` with no runner assignment. A temporary repository
+  self-hosted runner was registered on the build machine, came online with
+  matching labels (`self-hosted`, `windows`, `x64`, `ubuntu-latest`,
+  `wrenfield`), but GitHub never delivered a job message to it; it was
+  unregistered and removed afterwards. GitHub's status page reported all
+  systems operational, the repository is public, Actions permissions are
+  enabled and the token had `repo` + `workflow` scopes. This pattern indicates
+  an account/repository-side provisioning hold (for example new-repository
+  abuse review or an unverified account email) rather than a problem with the
+  site or workflow. **Owner action:** check the GitHub account email
+  verification and any Actions/Pages notices, open the **Actions** tab and
+  re-run the “Deploy GleeLume static site to GitHub Pages” workflow (or push
+  an empty commit); it will publish automatically. The target URL is
+  <https://jp1556352.github.io/GleeLume/>.
+- **The full multiplayer game is verified locally and on the LAN:**
+  `cd server; npm ci; npm start` then open `http://localhost:8080/` (or the
+  printed LAN URL). The complete Playwright E2E suite drives the real server
+  over WebSockets (161/161 checks; see the report).
+- **The public multiplayer backend is not deployed** (DEP-1): Pages is
+  static-only, and no Node host credentials were available. Deploy the
+  `server/` app to any Node host with persistent disk and set
+  `PUBLIC_BASE_URL`; then either serve everything from that host (Option A)
+  or point `mystery/js/config.js` at it for the Pages copy (Option B).

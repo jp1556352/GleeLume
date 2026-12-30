@@ -25,7 +25,7 @@ inaccessible core flow), **Minor** (noticeable defect with a workaround),
 | TEST-1 | E2E round-transition assertion miscounted AI turns | Major (test defect) | Closed |
 | TEST-2 | Full-page screenshots showed the sticky header mid-page | Trivial (tooling) | Closed |
 | DEP-1 | No public Node backend for multiplayer | Blocker (public play) | Open — owner action |
-| DEP-2 | GitHub Pages not configured | Minor | Closed (static only) |
+| DEP-2 | GitHub Pages not configured / first build not executed by GitHub | Minor | Open — owner/GitHub action (workflow ready) |
 
 ---
 
@@ -311,28 +311,57 @@ inaccessible core flow), **Minor** (noticeable defect with a workaround),
   and verify QR invite links open the backend controller over WSS. Add TLS
   termination at the host or proxy (public HTTPS pages require `wss://`).
 
-## DEP-2 — GitHub Pages not configured
+## DEP-2 — GitHub Pages not configured / first build not executed by GitHub
 
-- **Severity:** Minor (deliverable static hosting).
+- **Severity:** Minor for configuration; the live static URL remains pending
+  GitHub-side execution (the site itself is complete and verified locally).
 - **Description:** The repository originally had GitHub Pages disabled
-  (`GET /repos/jp1556352/GleeLume/pages` returned 404), so the hub had no live URL.
-- **Files:** repository settings (no file changes).
-- **Root cause:** Pages had never been enabled for the repository.
-- **Reproduction (before fix):** `GET /repos/jp1556352/GleeLume/pages` → 404;
-  `https://jp1556352.github.io/GleeLume/` → 404.
-- **Fix:** Enabled Pages through the GitHub API with the legacy branch build source
-  `main` / root (`POST /repos/jp1556352/GleeLume/pages` `{"source":{"branch":"main","path":"/"}}`).
-  The first build was triggered on the old commit; a rebuild runs automatically
-  after the site files are pushed to `main`.
-- **Testing:** Pages API reports `https://jp1556352.github.io/GleeLume/` with
-  `https_enforced: true`, `source: main:/`. After pushing, verify the hub loads at
-  the live URL, assets/fonts resolve under the `/GleeLume/` sub-path, and the static
-  pages render (axe checked locally against the same files). Static hosting only —
-  see DEP-1 for the backend.
-- **Status:** Closed for static hosting (Pages enabled and live after push);
-  public multiplayer remains open under DEP-1.
-- **Remaining actions:** Optionally set `gameServerUrl` after a backend is deployed
-  (DEP-1), and re-check the live URL after future pushes.
+  (`GET /repos/jp1556352/GleeLume/pages` returned 404), so the hub had no live
+  URL. Pages was enabled through the GitHub API
+  (`POST /repos/jp1556352/GleeLume/pages` `{"source":{"branch":"main","path":"/"}}`,
+  `https_enforced: true`), and a GitHub Actions deployment workflow was added
+  (`.github/workflows/pages.yml` + `tools/assemble-site.mjs`, switching the
+  Pages build type to `workflow`). However, during the build session GitHub
+  did not execute any Pages/Actions job for the repository: legacy builds
+  remained `building` and were marked errored only when superseded by a newer
+  push, and Actions runs remained `queued` with no runner assignment.
+- **Files:** repository settings; `.github/workflows/pages.yml`;
+  `tools/assemble-site.mjs`; `docs/DEPLOYMENT.md`.
+- **Root cause:** Not a source problem. Evidence: the repository is public,
+  Actions permissions are `enabled / all`, GitHub status reported Actions and
+  Pages operational, git push and the REST API worked with `repo`+`workflow`
+  scopes, and a temporary repository self-hosted runner registered
+  successfully, showed online with matching labels
+  (`self-hosted, Windows, X64, ubuntu-latest, wrenfield`), but never received
+  a job message (its log stopped at “Listening for Jobs”). This is consistent
+  with an account/repository-side provisioning hold such as new-repository
+  abuse review or an unverified account email.
+- **Reproduction (observed):** enable Pages on a fresh repository and push;
+  `GET .../pages/builds/latest` stays `building`;
+  `GET .../actions/runs?per_page=5` shows runs `queued`; the Pages URL
+  returns 404.
+- **Fix (in repository):** Pages enabled; standard Actions workflow
+  committed that assembles only the static files (`index.html`, `hub.*`,
+  `favicon.ico`, `assets/`, `mystery/`, `shared/`) and deploys via
+  `actions/deploy-pages@v4`. The temporary self-hosted runner was removed and
+  its registration deleted; the workflow was restored to `runs-on:
+  ubuntu-latest`.
+- **Testing:** The assembled `_site/` output was built locally
+  (`node tools/assemble-site.mjs`, 32 files, required entry points checked).
+  The same static files are served by the Node server and covered by the full
+  E2E suite at `http://127.0.0.1:<ephemeral-port>/` (hub, mystery and
+  controller all pass). The live URL
+  <https://jp1556352.github.io/GleeLume/> was still 404 at the end of the
+  session because GitHub had not run the deployment.
+- **Status:** **Open — owner/GitHub action.** Configuration and workflow are
+  complete; the owner should verify the account email / check Actions or Pages
+  notices and re-run the Pages workflow (or push again). Once GitHub executes
+  it, the static site goes live with no further code change.
+- **Remaining actions:** (1) Owner checks GitHub notifications/email
+  verification and any Actions/Pages restriction banner; (2) re-run the
+  “Deploy GleeLume static site to GitHub Pages” workflow; (3) verify
+  <https://jp1556352.github.io/GleeLume/> and the `/GleeLume/mystery/` paths;
+  (4) after a backend exists, set `gameServerUrl` (DEP-1).
 
 ---
 

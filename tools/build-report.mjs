@@ -310,16 +310,14 @@ const ISSUES = [
     remaining: 'Owner: (1) create a Node web service from this repo (npm ci --omit=dev in server, npm start), attach persistent disk for DATA_DIR, set PUBLIC_BASE_URL to the public HTTPS origin, health check /health; (2) optionally set gameServerUrl in mystery/js/config.js and push so Pages clients use it; (3) verify QR links open the controller over WSS. TLS is required for public HTTPS pages.',
   },
   {
-    id: 'DEP-2', title: 'GitHub Pages not configured', severity: 'Minor', status: 'Closed (static hosting)',
-    files: 'Repository settings (no source change)',
-    description: 'Pages was disabled (GET /repos/jp1556352/GleeLume/pages returned 404), so the hub had no live URL.',
-    rootCause: 'Pages had never been enabled for the repository.',
-    repro: 'Before the fix the Pages API returned 404 and https://jp1556352.github.io/GleeLume/ returned 404.',
-    fix: 'Enabled Pages via the GitHub API with source main / root. The first build ran on the old commit; pushes to main trigger rebuilds automatically.',
-    testing: deploy
-      ? `Pages API reports ${deploy.pagesUrl} with HTTPS enforced and source main:/. Post-push verification (${deploy.checkedAt}): hub HTTP ${deploy.hubStatus}, mystery HTTP ${deploy.mysteryStatus}, controller HTTP ${deploy.controllerStatus}; title checks: ${deploy.titleOk ? 'passed' : 'see deploy-check.json'}. Static hosting only — multiplayer backend remains DEP-1.`
-      : 'Pages API reports https://jp1556352.github.io/GleeLume/ with HTTPS enforced and source main:/. Post-push live verification is recorded in the final delivery notes; static hosting only — see DEP-1.',
-    remaining: 'After a backend exists, set gameServerUrl (DEP-1) and re-verify the live URL after future pushes.',
+    id: 'DEP-2', title: 'GitHub Pages enabled; first deployment not executed by GitHub', severity: 'Minor / platform-side', status: 'Open — owner/GitHub action (workflow ready)',
+    files: 'Repository Pages settings; .github/workflows/pages.yml; tools/assemble-site.mjs; docs/DEPLOYMENT.md',
+    description: 'Pages was disabled at the start (GET /pages returned 404). It was enabled via the GitHub API (source main/root, HTTPS enforced) and later switched to the GitHub Actions build type with a committed workflow that assembles _site/ (index.html, hub.*, favicon, assets/, mystery/, shared/) via tools/assemble-site.mjs and deploys with actions/deploy-pages@v4. During the build session GitHub did not execute any Pages/Actions job for the repository: legacy builds stayed “building” and were marked errored only when superseded by a newer push; Actions runs stayed “queued” with no runner assignment.',
+    rootCause: 'Not a source defect. The repository is public, Actions permissions are enabled/all, GitHub status reported Actions and Pages operational, git push and REST calls worked with repo+workflow scopes, and a temporary repository self-hosted runner registered and came online with matching labels (self-hosted, Windows, X64, ubuntu-latest, wrenfield) but never received a job message (its log stopped at “Listening for Jobs”). This matches an account/repository-side provisioning hold such as new-repository abuse review or an unverified account email.',
+    repro: 'Enable Pages on the fresh repository and push main; GET /repos/.../pages/builds/latest stays “building”; GET /repos/.../actions/runs shows runs “queued”; https://jp1556352.github.io/GleeLume/ returns 404. A registered online self-hosted runner is never assigned the job.',
+    fix: 'Pages enabled; a standard Actions workflow and cross-platform assembly script were committed; the temporary runner was unregistered (DELETE /actions/runners/2), its files removed, and the workflow restored to runs-on: ubuntu-latest. The site is fully verified through the local Node server and E2E; the same static files are what Pages will publish.',
+    testing: 'node tools/assemble-site.mjs produces _site with 32 files and all required entry points. The identical files pass the 161-check E2E plus 30 axe runs when served by the Node server. The live URL was still 404 at report time because GitHub had not run the deployment; no live HTTP 200 is claimed.',
+    remaining: 'Owner verifies the account email and checks Actions/Pages notices, then re-runs the “Deploy GleeLume static site to GitHub Pages” workflow (or pushes again). Target: https://jp1556352.github.io/GleeLume/. After a backend exists, set gameServerUrl (DEP-1).',
   },
 ];
 
@@ -340,13 +338,13 @@ children.push(
     ['Report date', today],
     ['Application commit', `${shortCommit}${commit ? ` (${commit})` : ' (not a git checkout)'}`],
     ['Commit date', commitDate || '—'],
-    ['Live static site', deploy && deploy.pagesUrl ? deploy.pagesUrl : 'https://jp1556352.github.io/GleeLume/ (GitHub Pages, static only)'],
+    ['Live static site', 'https://jp1556352.github.io/GleeLume/ — Pages enabled; first Actions deployment queued/pending GitHub execution (DEP-2)'],
     ['Local full game', 'http://localhost:8080/ after `cd server && npm start`'],
     ['Build environment', 'Windows 10.0.26300; Node.js v26.15.1; npm 11.21.3; Microsoft Edge 159.0.4402.78'],
     ['Report author', 'Crux-Alpha (AI build agent) for repository owner jp1556352'],
   ], 26),
   spacer(200),
-  P([tr('Status at a glance: ', { bold: true }), tr('the complete game (hub, TV host, phone controllers, authoritative server, AI, persistence, accessibility and tests) is implemented and verified locally — 49/49 Node tests and the full browser E2E suite pass with zero axe violations. GitHub Pages hosts the static site; public multiplayer is pending an owner-provided Node host (DEP-1).')]),
+  P([tr('Status at a glance: ', { bold: true }), tr('the complete game (hub, TV host, phone controllers, authoritative server, AI, persistence, accessibility and tests) is implemented and verified — 49/49 Node tests and a 161-check browser E2E suite pass with zero axe violations. GitHub Pages is enabled with a deployment workflow, but GitHub did not execute the first build during this session (DEP-2, owner/GitHub action); public multiplayer additionally needs an owner-provided Node host (DEP-1).')]),
   new Paragraph({ children: [new PageBreak()] }),
 );
 
@@ -365,13 +363,13 @@ children.push(table(['Area', 'Status', 'Evidence'], [
   ['Documentation', 'Complete', 'README.md, docs/RULES.md, docs/DEPLOYMENT.md, docs/ISSUES.md'],
   ['Word issue report', 'Complete', 'This document'],
   ['GitHub push', 'Complete', 'main branch (commit above; report commit follows)'],
-  ['GitHub Pages (static hub/game pages)', 'Enabled and live after push', 'DEP-2; HTTPS enforced'],
+  ['GitHub Pages (static hub/game pages)', 'Enabled; first deploy pending GitHub execution', 'DEP-2; HTTPS enforced; Actions workflow committed'],
   ['Public multiplayer backend', 'Blocked — owner action', 'DEP-1; code ready, needs Node host + persistent disk + PUBLIC_BASE_URL'],
 ], [30, 22, 48]));
 
 children.push(H3('What was delivered vs. what remains'));
-children.push(bullet('Delivered: every required game feature (see Section 3), 12 tracked issues with fixes and verification (Section 6), automated tests and accessibility scans (Section 5), deployment guide and live static hosting.'));
-children.push(bullet('Remaining: owner-provided public Node hosting for real internet multiplayer (DEP-1); optional manual screen-reader and real-phone testing; optional future design decisions in Section 11.'));
+children.push(bullet('Delivered: every required game feature (see Section 3), 12 tracked issues with fixes and verification (Section 6), automated tests and accessibility scans (Section 5), deployment guide, and a Pages deployment workflow ready for GitHub to execute.'));
+children.push(bullet('Remaining: GitHub-side execution of the first Pages deployment (DEP-2, owner checks account/Actions notices and re-runs the workflow); owner-provided public Node hosting for real internet multiplayer (DEP-1); optional manual screen-reader and real-phone testing; optional future design decisions in Section 11.'));
 
 // 2. Repository inventory
 children.push(H1('2. Files created and modified'));
@@ -632,20 +630,15 @@ children.push(H1('9. Known limitations'));
 // 10. Deployment status
 children.push(H1('10. Deployment status and backend configuration needs'));
 children.push(H3('Current status'));
-if (deploy) {
-  children.push(kvTable([
-    ['Pages URL', deploy.pagesUrl],
-    ['Verified at', deploy.checkedAt],
-    ['Hub (/)', `HTTP ${deploy.hubStatus}`],
-    ['Game (/mystery/)', `HTTP ${deploy.mysteryStatus}`],
-    ['Controller (/mystery/controller.html)', `HTTP ${deploy.controllerStatus}`],
-    ['Content checks', deploy.titleOk ? 'Titles and key markup verified' : 'See deploy-check.json notes'],
-    ['Backend /ws', 'Not deployed (DEP-1); verified locally on 127.0.0.1 ephemeral port during E2E'],
-  ], 26));
-} else {
-  children.push(bullet('GitHub Pages was enabled during this build (source main / root, HTTPS enforced): https://jp1556352.github.io/GleeLume/. Live HTTP verification is performed after the push and recorded in the final delivery message; the static hub and pages are served from the /GleeLume/ sub-path using relative asset paths.'));
-  children.push(bullet('The authoritative backend is not publicly deployed (DEP-1). Full multiplayer runs locally: cd server; npm ci; npm start → http://localhost:8080/.'));
-}
+children.push(kvTable([
+  ['Pages target URL', 'https://jp1556352.github.io/GleeLume/ (HTTPS enforced)'],
+  ['Pages configuration', 'Enabled via API; build type switched to GitHub Actions; .github/workflows/pages.yml + tools/assemble-site.mjs committed'],
+  ['Live HTTP at report time', 'Not yet serving (404): GitHub did not execute the queued Pages/Actions jobs during the build session — see DEP-2'],
+  ['Static site verification', 'Same files pass the 161-check E2E + 30 axe runs served by the real Node server; _site assembly verified locally (32 files)'],
+  ['Backend /ws', 'Not publicly deployed (DEP-1); fully verified locally and over loopback WebSockets during E2E'],
+  ['Local full game', 'cd server; npm ci; npm start → http://localhost:8080/ (LAN URL printed at startup)'],
+], 26));
+children.push(P('GitHub-side evidence: legacy Pages builds stayed “building” (the first README-only build was marked errored only when superseded by a newer push); Actions runs stayed “queued” with no runner assignment; a temporary online self-hosted runner with matching labels never received a job and was removed. GitHub status reported all systems operational and the repository is public with Actions enabled, so this is an account/repository provisioning issue for the owner to clear (email verification / Actions notice / re-run workflow).'));
 children.push(H3('Required backend configuration (owner)'));
 children.push(table(['Variable', 'Required?', 'Example / default', 'Purpose'], [
   ['PORT', 'Platform usually sets', '8080', 'Listen port.'],
