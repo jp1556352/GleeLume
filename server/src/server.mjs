@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { GameService } from './game-service.mjs';
+import { SupabaseStore } from './store.mjs';
 import { buildHostView, buildTeamView } from '../../shared/views.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -62,7 +63,10 @@ export function createApp(options = {}) {
   const rootDir = options.rootDir || DEFAULT_ROOT;
   const dataDir = options.dataDir || process.env.DATA_DIR || path.join(rootDir, 'server', 'data');
   const aiStepMs = options.aiStepMs ?? Number(process.env.AI_STEP_MS || 1200);
+  const remoteConfigured = process.env.GLEE_STORAGE_URL || process.env.GLEE_STORAGE_KEY || process.env.GLEE_STORAGE_TOKEN;
+  const store = options.store || (remoteConfigured ? new SupabaseStore({url: process.env.GLEE_STORAGE_URL, key: process.env.GLEE_STORAGE_KEY, token: process.env.GLEE_STORAGE_TOKEN}) : undefined);
   const service = new GameService({
+    store,
     dataDir,
     publicBaseUrl: options.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '',
     aiStepMs: Number.isFinite(aiStepMs) ? aiStepMs : 1200,
@@ -182,8 +186,9 @@ export function createApp(options = {}) {
       return;
     }
     if (pathname === '/health') {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, service: 'gleelume-wrenfield', games: service.records.size, time: new Date().toISOString() }));
+      const healthy = service.store.healthy !== false;
+      res.writeHead(healthy ? 200 : 503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: healthy, storage: store ? 'durable' : 'local', service: 'gleelume-wrenfield', games: service.records.size, time: new Date().toISOString() }));
       return;
     }
     let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
@@ -303,8 +308,10 @@ export function createApp(options = {}) {
     ws.on('pong', () => { ws.meta.alive = true; });
     ws.on('error', () => {});
     ws.on('close', () => {
-      const prev = detach(ws);
-      if (prev && prev.gameId) broadcast(prev.gameId);
+      void service.enqueue(() => {
+        const prev = detach(ws);
+        if (prev && prev.gameId) broadcast(prev.gameId);
+      });
     });
     ws.on('message', (data, isBinary) => {
       if (isBinary) { sendError(ws, null, 'BAD_MESSAGE', 'Messages must be text.'); return; }
@@ -321,8 +328,10 @@ export function createApp(options = {}) {
         return;
       }
       const reqId = typeof msg.reqId === 'string' || typeof msg.reqId === 'number' ? msg.reqId : null;
+      void service.enqueue(async () => {
+      if (ws.readyState !== 1 || service.stopping) return;
       try {
-        handleMessage(ws, msg, reqId);
+        await handleMessage(ws, msg, reqId);
       } catch (err) {
         if (err instanceof Error && err.name === 'GameError') {
           sendError(ws, reqId, err.code || 'GAME_ERROR', err.message);
@@ -333,17 +342,18 @@ export function createApp(options = {}) {
           sendError(ws, reqId, 'SERVER_ERROR', 'Something went wrong. Please try again.');
         }
       }
+      });
     });
   });
 
-  function handleMessage(ws, msg, reqId) {
+  async function handleMessage(ws, msg, reqId) {
     switch (msg.type) {
       case 'ping':
         sendJson(ws, { type: 'pong', reqId });
         return;
 
       case 'host:create': {
-        const rec = service.createGame(msg.config && typeof msg.config === 'object' ? msg.config : {}, { baseUrl: baseUrlFor(ws) });
+        const rec = await service.createGame(msg.config && typeof msg.config === 'object' ? msg.config : {}, { baseUrl: baseUrlFor(ws) });
         attachHost(ws, rec, rec.hostToken);
         sendJson(ws, {
           type: 'host:created', reqId, gameId: rec.game.id, hostToken: rec.hostToken, view: hostViewFor(rec),
@@ -362,7 +372,7 @@ export function createApp(options = {}) {
 
       case 'host:updateLobby': {
         if (ws.meta.role !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Only the host can change the lobby.');
-        const rec = service.hostUpdateLobby(ws.meta.gameId, ws.meta.hostToken, msg.patch || {});
+        const rec = await service.hostUpdateLobby(ws.meta.gameId, ws.meta.hostToken, msg.patch || {});
         sendJson(ws, { type: 'ack', reqId, ok: true, view: hostViewFor(rec) });
         return;
       }
@@ -372,13 +382,13 @@ export function createApp(options = {}) {
       case 'host:skip':
       case 'host:replace':
         if (ws.meta.role !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Host only.');
-        service.control(ws.meta.gameId, ws.meta.hostToken, msg);
+        await service.control(ws.meta.gameId, ws.meta.hostToken, msg);
         sendJson(ws, { type: 'ack', reqId, ok: true });
         return;
 
       case 'host:start': {
         if (ws.meta.role !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Only the host can start the game.');
-        const rec = service.hostStart(ws.meta.gameId, ws.meta.hostToken);
+        const rec = await service.hostStart(ws.meta.gameId, ws.meta.hostToken);
         sendJson(ws, { type: 'ack', reqId, ok: true, view: hostViewFor(rec) });
         return;
       }
@@ -390,7 +400,7 @@ export function createApp(options = {}) {
           ws.close(4001, 'invalid token');
           return;
         }
-        const session = service.pair(info);
+        const session = await service.pair(info);
         attachTeam(ws, info.record.game.id, info.teamIndex, session);
         sendJson(ws, { type: 'team:welcome', session, reqId, gameId: info.record.game.id, view: teamViewFor(info.record, info.teamIndex) });
         broadcast(info.record.game.id);
@@ -399,7 +409,7 @@ export function createApp(options = {}) {
 
       case 'team:action': {
         if (ws.meta.role !== 'team') return sendError(ws, reqId, 'NOT_AUTHENTICATED', 'Join with your team QR code first.');
-        const result = service.applyTeamAction(ws.meta.token, msg.action, reqId);
+        const result = await service.applyTeamAction(ws.meta.token, msg.action, reqId);
         sendJson(ws, { type: 'ack', reqId, ok: true, result });
         return;
       }
@@ -411,7 +421,7 @@ export function createApp(options = {}) {
 
   // Heartbeat: drop half-open sockets so connection indicators stay accurate.
   const heartbeat = setInterval(() => {
-    for (const id of service.records.keys()) service.getRecord(id);
+    void service.enqueue(() => { for (const id of service.records.keys()) service.getRecord(id); });
     for (const ws of wss.clients) {
       if (ws.meta && ws.meta.alive === false) { ws.terminate(); continue; }
       if (ws.meta) ws.meta.alive = false;
@@ -420,9 +430,10 @@ export function createApp(options = {}) {
   }, 25000);
   heartbeat.unref?.();
 
-  service.load();
+  let loaded = false;
 
-  function listen(port = 8080, host = '0.0.0.0') {
+  async function listen(port = 8080, host = '0.0.0.0') {
+    if (!loaded) { await service.load(); loaded = true; }
     return new Promise((resolve, reject) => {
       httpServer.once('error', reject);
       httpServer.listen(port, host, () => {
@@ -432,10 +443,11 @@ export function createApp(options = {}) {
     });
   }
 
-  function close() {
+  async function close() {
+    clearInterval(heartbeat);
+    service.stop();
+    await service.pending;
     return new Promise((resolve) => {
-      clearInterval(heartbeat);
-      service.stop();
       for (const ws of wss.clients) { try { ws.terminate(); } catch { /* ignore */ } }
       wss.close(() => {
         httpServer.close(() => resolve());
@@ -465,7 +477,8 @@ if (isMain) {
     console.error('Failed to start server:', err.message);
     process.exit(1);
   });
-  const shutdown = () => { app.close().then(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
+  const shutdown = () => { app.close().then(() => process.exit(0)); setTimeout(() => process.exit(1), 15000).unref(); };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }
+

@@ -10,5 +10,6 @@
 // Example for GitHub Pages + a Node backend on Render/Railway/Fly:
 //   window.GLEELUME_CONFIG = { gameServerUrl: 'https://gleelume-mystery.onrender.com' };
 window.GLEELUME_CONFIG = {
-  gameServerUrl: '',
+  gameServerUrl: window.location.hostname === 'jp1556352.github.io' ? 'https://gleelume-mystery.onrender.com' : '',
 };
+

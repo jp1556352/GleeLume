@@ -25,7 +25,9 @@ export function safeEqual(a, b) {
 
 export class GameService {
   constructor(options = {}) {
-    this.store = new FileStore(options.dataDir);
+    this.store = options.store || new FileStore(options.dataDir);
+    this.pending = Promise.resolve();
+    this.stopping = false;
     this.publicBaseUrl = (options.publicBaseUrl || '').replace(/\/+$/, '');
     this.aiStepMs = Number.isFinite(options.aiStepMs) ? options.aiStepMs : 1200;
     this.rng = options.rng || Math.random;
@@ -38,6 +40,12 @@ export class GameService {
     this.hooks = { broadcast: () => {}, presence: () => ({}), onTokensRevoked: () => {} };
   }
 
+  enqueue(task) {
+    const result = this.pending.then(task);
+    this.pending = result.catch(() => {});
+    return result;
+  }
+
   setHooks(hooks) {
     this.hooks = { ...this.hooks, ...hooks };
   }
@@ -45,8 +53,8 @@ export class GameService {
   // -------------------------------------------------------------------------
   // Persistence
   // -------------------------------------------------------------------------
-  load() {
-    const saved = this.store.loadAll();
+  async load() {
+    const saved = await this.store.loadAll();
     for (const rec of saved) {
       if (this.now() - rec.updatedAt >= this.ttl) continue;
       rec.game.paired ??= {};
@@ -67,7 +75,7 @@ export class GameService {
     return this.records.size;
   }
 
-  persist(record) {
+  async persist(record) {
     // Persist recent action results alongside the game so duplicate-action protection
     // survives a server restart as well as a controller reconnect.
     if (record.actionCache) {
@@ -75,7 +83,7 @@ export class GameService {
     }
     const id = record.game.id;
     try {
-      this.store.save(record);
+      await this.store.save(record);
     } catch {
       // Never acknowledge or continue from an unsaved turn or token change.
       for (const token of Object.values(record.teamTokens)) this.tokenIndex.delete(token);
@@ -90,17 +98,18 @@ export class GameService {
     this.snapshots.set(id, structuredClone(record));
   }
 
-  commit(gameId) {
+  async commit(gameId) {
     const rec = this.records.get(gameId);
     if (!rec) return;
     rec.rev = (rec.rev || 0) + 1;
     rec.updatedAt = this.now();
-    this.persist(rec);
+    await this.persist(rec);
     this.hooks.broadcast(gameId);
     this.scheduleAi(gameId);
   }
 
   stop() {
+    this.stopping = true;
     for (const { timer } of this.aiTimers.values()) clearTimeout(timer);
     this.aiTimers.clear();
   }
@@ -108,7 +117,7 @@ export class GameService {
   // -------------------------------------------------------------------------
   // Creation, tokens and auth
   // -------------------------------------------------------------------------
-  createGame(config, options = {}) {
+  async createGame(config, options = {}) {
     const game = createLobby(config || {});
     let id = newGameId();
     while (this.records.has(id)) id = newGameId();
@@ -127,7 +136,7 @@ export class GameService {
     };
     this.reconcileTokens(rec);
     this.records.set(id, rec);
-    this.persist(rec);
+    await this.persist(rec);
     return rec;
   }
 
@@ -189,19 +198,19 @@ export class GameService {
     return { revoked, added };
   }
 
-  pair(info) {
+  async pair(info) {
     const { record: rec, team } = info;
     if (!rec.game.paired[team.id]) {
       this.tokenIndex.delete(rec.teamTokens[team.id]);
       rec.teamTokens[team.id] = newToken();
       rec.game.paired[team.id] = true;
       this.reconcileTokens(rec);
-      this.persist(rec);
+      await this.persist(rec);
     }
     return rec.teamTokens[team.id];
   }
 
-  control(id, hostToken, msg) {
+  async control(id, hostToken, msg) {
     const rec = this.assertHost(id, hostToken);
     const g = rec.game;
     const online = this.presence(id).connectedTeamIndexes || [];
@@ -222,7 +231,7 @@ export class GameService {
         advanceTurn(g);
       } else g.paused = msg.type === 'host:pause';
     }
-    this.commit(id);
+    await this.commit(id);
   }
 
   joinUrls(rec) {
@@ -243,26 +252,26 @@ export class GameService {
   // -------------------------------------------------------------------------
   // Host actions
   // -------------------------------------------------------------------------
-  hostUpdateLobby(gameId, hostToken, patch) {
+  async hostUpdateLobby(gameId, hostToken, patch) {
     const rec = this.assertHost(gameId, hostToken);
     updateLobby(rec.game, patch || {});
     const { revoked } = this.reconcileTokens(rec);
-    this.commit(gameId);
+    await this.commit(gameId);
     if (revoked.length > 0) this.hooks.onTokensRevoked(revoked);
     return rec;
   }
 
-  hostStart(gameId, hostToken) {
+  async hostStart(gameId, hostToken) {
     const rec = this.assertHost(gameId, hostToken);
     startGame(rec.game, this.rng);
-    this.commit(gameId);
+    await this.commit(gameId);
     return rec;
   }
 
   // -------------------------------------------------------------------------
   // Team actions (server-authoritative)
   // -------------------------------------------------------------------------
-  applyTeamAction(token, action, reqId) {
+  async applyTeamAction(token, action, reqId) {
     const info = this.tokenInfo(token);
     if (!info) throw new GameError('INVALID_TOKEN', 'This controller link is no longer valid.');
     const { record: rec, teamIndex } = info;
@@ -309,7 +318,7 @@ export class GameService {
       cache.set(cacheKey, result);
       if (cache.size > 200) cache.delete(cache.keys().next().value);
     }
-    this.commit(gameId);
+    await this.commit(gameId);
     return result;
   }
 
@@ -324,6 +333,7 @@ export class GameService {
   }
 
   scheduleAi(gameId) {
+    if (this.stopping) return;
     const rec = this.records.get(gameId);
     if (!rec) return;
     const game = rec.game;
@@ -333,13 +343,14 @@ export class GameService {
     const existing = this.aiTimers.get(gameId);
     if (existing && existing.key === key) return;
     if (existing) clearTimeout(existing.timer);
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       this.aiTimers.delete(gameId);
       try {
-        this.runAiStep(gameId);
+        await this.enqueue(() => this.stopping ? undefined : this.runAiStep(gameId));
       } catch (err) {
         console.error(`[ai] Step failed for game ${gameId}: ${err.message}`);
         // Avoid an infinite hot loop if something unexpected happens: slow retry.
+        if (this.stopping) return;
         const retry = setTimeout(() => { this.aiTimers.delete(gameId); this.scheduleAi(gameId); }, Math.max(500, this.aiStepMs));
         retry.unref?.();
         this.aiTimers.set(gameId, { key: `${key}:retry`, timer: retry });
@@ -349,7 +360,7 @@ export class GameService {
     this.aiTimers.set(gameId, { key, timer });
   }
 
-  runAiStep(gameId) {
+  async runAiStep(gameId) {
     const rec = this.getRecord(gameId);
     if (!rec) return;
     const game = rec.game;
@@ -377,6 +388,7 @@ export class GameService {
       if (dest) applyMove(game, team.index, dest);
     }
     // Commit always: persists AI decisions, broadcasts, and schedules the next step.
-    this.commit(gameId);
+    await this.commit(gameId);
   }
 }
+
