@@ -1,5 +1,33 @@
 # Deploying GleeLume and Clue & Seek
 
+## Current free prototype deployment
+
+The GleeLume hub remains on GitHub Pages at https://jp1556352.github.io/GleeLume/.
+Its default game backend is the Render web service https://gleelume-mystery.onrender.com
+(Frankfurt, single free instance, Node 22). The server also hosts the hub and phone
+controllers. Render terminates TLS and clients use secure WebSockets at /ws.
+GitHub Pages uses the configured public backend; local development remains same-origin.
+
+Game state is stored separately in the GleeLume Supabase project (London).
+The server-only REST adapter selects it when GLEE_STORAGE_URL, GLEE_STORAGE_KEY
+(a publishable key) and GLEE_STORAGE_TOKEN (a separate 256-bit credential) are
+configured. The token is held only in Render's environment; the database RLS
+policies check its hash. The browser cannot read private game saves with the
+publishable key alone. The startup probe verifies database access and /health
+reports storage mode/readiness. No acknowledgement is sent before a committed
+save; uncertain writes fail closed until the server restarts. Local development
+continues to use the original atomic file store when these variables are absent.
+
+This is a free **validation** deployment, not a production service. Cold starts,
+free plan quotas, Supabase inactivity pausing and the existing 30-day session
+inactivity limit apply. Keep one instance and avoid redeploying during an active
+game; multi-instance coordination is not implemented. Do not store resident
+names or sensitive information. Review retention, data backups and real-device
+accessibility before a care-home pilot.
+
+Earlier deployment instructions below remain relevant for local play and
+alternative hosts.
+
 The project has two parts with different hosting needs:
 
 | Part | Files | Hosting need |
@@ -208,3 +236,4 @@ Notes:
   `server/` app to any Node host with persistent disk and set
   `PUBLIC_BASE_URL`; then either serve everything from that host (Option A)
   or point `mystery/js/config.js` at it for the Pages copy (Option B).
+
