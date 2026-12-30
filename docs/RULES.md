@@ -1,4 +1,4 @@
-# The Wrenfield Vanishing — Rules
+# Clue & Seek — Rules
 
 *Provisional title. A GleeLume Mystery for 6–24 team seats (phones), plus a shared
 TV screen. Ages 10+, about 45–90 minutes.*
@@ -221,7 +221,11 @@ have:
 - Seat changes in the lobby take effect immediately: reducing the number of human
   teams removes the last human seat(s) and disables their links (any phone using
   one is told its seat was changed). Increasing it again issues a fresh link.
-  Existing human seats keep their links and names.
+  Existing human seats keep their pairings and names. Each QR works once.
+- The host can pause and resume human and AI turns. For an offline active team,
+  wait for reconnection, issue a new code (revokes the previous session), or
+  confirm skipping just that turn. Lives, cards and the human seat are retained.
+  An unpaired team can join when its turn comes up.
 - Renaming a seat updates that team's phone heading in the lobby.
 - The TV remembers the games it has hosted on that browser: after a refresh choose
   **Continue** to reopen the same game exactly where it was. Phones rejoin
@@ -229,4 +233,6 @@ have:
 - **Save & exit** on the TV leaves the game on the server; reopen it with
   **Continue**. **Forget** only removes the entry from this TV's saved list — the
   game stays saved on the server, and saved games are never deleted automatically
-  (clear `server/data/games` on the host to remove them).
+  (clear `server/data/games` on the host to remove them). After 30 days without
+  a committed game change the server retires the session, including host access.
+  Retained files then require operator recovery.

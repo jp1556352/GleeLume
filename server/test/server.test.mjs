@@ -246,14 +246,14 @@ test('WS: host creates lobby, humans get unguessable tokens, AI seats fill, view
     assert.deepEqual(Object.keys(view.joinUrls).sort(), ['t0', 't1']);
     for (const team of view.teams.slice(0, 2)) {
       const url = view.joinUrls[team.id];
-      assert.ok(url.startsWith('https://hall.example/mystery/controller.html?join='));
-      const token = new URL(url).searchParams.get('join');
+      assert.ok(url.startsWith('https://hall.example/mystery/controller.html#join='));
+      const token = new URL(url).hash.slice(6);
       assert.ok(token.length >= 32, 'team token has high entropy');
       assert.notEqual(token, hostToken);
     }
     assert.equal(view.joinUrls.t0, view.joinUrls.t0);
-    const token0 = new URL(view.joinUrls.t0).searchParams.get('join');
-    const token1 = new URL(view.joinUrls.t1).searchParams.get('join');
+    const token0 = new URL(view.joinUrls.t0).hash.slice(6);
+    const token1 = new URL(view.joinUrls.t1).hash.slice(6);
     assert.notEqual(token0, token1);
     assertNoSecretKeys(view, 'host lobby view');
     assert.equal(view.rev, 0);
@@ -372,7 +372,7 @@ test('WS: changing the lobby validates input, renames safely and revokes/creates
     });
     const { gameId, hostToken, view } = created;
     const tokens = {};
-    for (const t of view.teams) tokens[t.id] = new URL(view.joinUrls[t.id]).searchParams.get('join');
+    for (const t of view.teams) tokens[t.id] = new URL(view.joinUrls[t.id]).hash.slice(6);
 
     // Seat t5 joins before losing its human seat.
     const team5 = await Client.open(s.wsUrl);
@@ -398,8 +398,8 @@ test('WS: changing the lobby validates input, renames safely and revokes/creates
     assert.equal(uv.teams[1].name, 'AI: The Owls');
     assert.equal(uv.teams[2].isAI, true);
     assert.deepEqual(Object.keys(uv.joinUrls).sort(), ['t0', 't1']);
-    assert.equal(new URL(uv.joinUrls.t0).searchParams.get('join'), tokens.t0, 'existing human seats keep their token');
-    assert.equal(new URL(uv.joinUrls.t1).searchParams.get('join'), tokens.t1);
+    assert.equal(new URL(uv.joinUrls.t0).hash.slice(6), tokens.t0, 'existing human seats keep their token');
+    assert.equal(new URL(uv.joinUrls.t1).hash.slice(6), tokens.t1);
 
     // Team 5 is notified and disconnected; its old token is dead.
     const seatChanged = await team5.next((m) => m.type === 'error' && m.code === 'SEAT_CHANGED');
@@ -421,8 +421,8 @@ test('WS: changing the lobby validates input, renames safely and revokes/creates
     assert.equal(after.view.teams[7].isAI, true);
     assert.deepEqual(Object.keys(after.view.joinUrls).sort(), ['t0', 't1', 't2']);
     // Token rotation: changing teamCount keeps t0/t1; new seat t2 gets a fresh token.
-    assert.equal(new URL(after.view.joinUrls.t0).searchParams.get('join'), tokens.t0);
-    assert.notEqual(new URL(after.view.joinUrls.t2).searchParams.get('join'), tokens.t5);
+    assert.equal(new URL(after.view.joinUrls.t0).hash.slice(6), tokens.t0);
+    assert.notEqual(new URL(after.view.joinUrls.t2).hash.slice(6), tokens.t5);
     // t0 can still join and sees updated settings.
     const team0 = await Client.open(s.wsUrl);
     const w0 = await team0.request({ type: 'team:hello', token: tokens.t0 });
@@ -451,7 +451,7 @@ test('WS: complete game with a human team + AI teams â€” turns, AI autonomy
     });
     const { gameId, hostToken, view } = created;
     assert.deepEqual(Object.keys(view.joinUrls), ['t0']);
-    const token0 = new URL(view.joinUrls.t0).searchParams.get('join');
+    const token0 = new URL(view.joinUrls.t0).hash.slice(6);
 
     const team = await Client.open(s.wsUrl);
     const welcome = await team.request({ type: 'team:hello', token: token0 });
@@ -679,7 +679,7 @@ test('WS: complete game with a human team + AI teams â€” turns, AI autonomy
       assert.equal(bad.code, 'INVALID_HOST_TOKEN');
 
       const t = await Client.open(s2.wsUrl);
-      const w = await t.request({ type: 'team:hello', token: token0 });
+      const w = await t.request({ type: 'team:hello', token: welcome.session });
       assert.equal(w.type, 'team:welcome');
       assert.equal(w.view.you.cards.length, snapshot.team0Cards.length);
       assert.equal(w.view.you.notebook.length, snapshot.notebook);
@@ -715,11 +715,12 @@ test('WS: a human-only game â€” elimination, redistribution, eliminated tea
     const { gameId, hostToken, view } = created;
     const tokens = {};
     for (const team of view.teams) {
-      const token = new URL(view.joinUrls[team.id]).searchParams.get('join');
+      const token = new URL(view.joinUrls[team.id]).hash.slice(6);
       tokens[team.id] = token;
       const c = await Client.open(s.wsUrl);
       clients.push(c);
       const w = await c.request({ type: 'team:hello', token });
+      tokens[team.id] = w.session;
       assert.equal(w.type, 'team:welcome');
     }
     await host.request({ type: 'host:start' });
@@ -830,9 +831,9 @@ test('WS: host resume restores a mid-game state and AI resumes playing after a s
     });
     gameId = created.gameId;
     hostToken = created.hostToken;
-    token0 = new URL(created.view.joinUrls.t0).searchParams.get('join');
+    token0 = new URL(created.view.joinUrls.t0).hash.slice(6);
     const team = await Client.open(s.wsUrl);
-    await team.request({ type: 'team:hello', token: token0 });
+    token0 = (await team.request({ type: 'team:hello', token: token0 })).session;
     await host.request({ type: 'host:start' });
     // Human asks nothing, rolls and moves -> turn goes to AI team 1 which will need a few steps.
     const roll = await team.request({ type: 'team:action', reqId: 'p-roll', action: { kind: 'roll' } });
@@ -853,9 +854,7 @@ test('WS: host resume restores a mid-game state and AI resumes playing after a s
         const g = s2.app.service.getRecord(gameId).game;
         return g.status === 'finished' || (g.turn.activeTeamIndex === 0 && g.turn.phase === 'awaiting-roll');
       }, { label: 'AI to resume after restart', timeout: 15000 });
-      // Only the human team's seat has a join URL after restore; token unchanged.
-      assert.deepEqual(Object.keys(resumed.view.joinUrls), ['t0']);
-      assert.equal(new URL(resumed.view.joinUrls.t0).searchParams.get('join'), token0);
+      assert.deepEqual(resumed.view.joinUrls, {}, 'paired sessions stay private after restart');
       const t = await Client.open(s2.wsUrl);
       const w = await t.request({ type: 'team:hello', token: token0 });
       assert.equal(w.type, 'team:welcome');
@@ -871,3 +870,102 @@ test('WS: host resume restores a mid-game state and AI resumes playing after a s
   }
 });
 
+
+test('24 phones: one-use pairing, private hands, pause, offline recovery and guarded skip', async (t) => {
+  const { app, wsUrl } = await startApp({ publicBaseUrl: 'https://example.org/GleeLume/' });
+  t.after(() => app.close());
+  const host = await Client.open(wsUrl);
+  const created = await host.request({ type: 'host:create', config: { teamCount: 24, humanCount: 24 } });
+  const { gameId, view } = created;
+  const begin = performance.now();
+  const phones = await Promise.all(view.teams.map(async team => {
+    const url = new URL(view.joinUrls[team.id]);
+    assert.equal(url.pathname, '/GleeLume/mystery/controller.html');
+    assert.equal(url.search, '');
+    const c = await Client.open(wsUrl);
+    const token = url.hash.slice(6);
+    const { session } = await c.request({ type: 'team:hello', token });
+    assert.equal(session.length, 32);
+    assert.notEqual(session, token);
+    return { c, session, token };
+  }));
+  const [first] = phones;
+  const replay = await Client.open(wsUrl);
+  assert.equal((await replay.request({ type: 'team:hello', token: first.token })).code, 'INVALID_TOKEN');
+  const started = await host.request({ type: 'host:start' });
+  assert.deepEqual(started.view.joinUrls, {});
+  const rec = app.service.getRecord(gameId);
+  await Promise.all(phones.map(async ({ c, session }, i) => {
+    const msg = await c.next(m => m.type === 'team:update' && m.view.status === 'playing');
+    assert.deepEqual(msg.view.you.cards.map(card => card.id).sort(), [...rec.game.teams[i].cards].sort());
+    assert.ok(!JSON.stringify(started.view).includes(session));
+  }));
+  t.diagnostic('24 loopback clients paired through first deal in ' + Math.round(performance.now() - begin) + ' ms');
+  assert.equal((await first.c.request({ type: 'host:pause' })).code, 'NOT_HOST');
+  assert.ok((await host.request({ type: 'host:pause' })).ok);
+  assert.equal((await first.c.request({ type: 'team:action', action: { kind: 'roll' } })).code, 'PAUSED');
+  assert.ok((await host.request({ type: 'host:unpause' })).ok);
+  const skip = { type: 'host:skip', turn: rec.game.turn.number };
+  assert.equal((await host.request(skip)).code, 'UNAVAILABLE');
+  first.c.close();
+  await waitFor(() => app.presence(gameId).connectedTeamIndexes.length === 23);
+  assert.ok((await host.request({ type: 'host:replace', teamId: 't0' })).ok);
+  assert.equal(app.service.tokenInfo(first.session), null);
+  assert.ok((await host.request(skip)).ok);
+  assert.equal(rec.game.turn.activeTeamIndex, 1);
+  assert.equal((await host.request(skip)).code, 'UNAVAILABLE');
+});
+
+test('write failures roll back pairing, action, deduplication and revision', async t => {
+  const { app } = await startApp();
+  t.after(() => app.close());
+  const svc = app.service;
+  const r = svc.createGame({ humanCount: 1 });
+  const invite = r.teamTokens.t0;
+  const save = svc.store.save.bind(svc.store);
+  svc.store.save = () => { throw new Error('disk full'); };
+  assert.throws(() => svc.pair(svc.tokenInfo(invite)), { code: 'SAVE_FAILED' });
+  svc.store.save = save;
+  const session = svc.pair(svc.tokenInfo(invite));
+  svc.hostStart(r.game.id, r.hostToken);
+  const before = structuredClone(r);
+  const roll = () => svc.applyTeamAction(session, { kind: 'roll' }, 'retry');
+  svc.store.save = () => { throw new Error('disk full'); };
+  assert.throws(roll, { code: 'SAVE_FAILED' });
+  assert.deepEqual(r, before);
+  svc.store.save = save;
+  assert.ok(!roll().duplicate);
+  assert.ok(roll().duplicate);
+});
+
+test('paused AI survives recovery, bad files are isolated and expired sessions stay retired', async t => {
+  let clock = 100;
+  const dataDir = makeDataDir();
+  const boot = () => {
+    const app = createApp({ dataDir, now: () => clock, sessionMs: 1000 });
+    t.after(() => app.close());
+    return app.service;
+  };
+  const svc = boot();
+  const r = svc.createGame({ humanCount: 1 });
+  const id = r.game.id;
+  svc.hostStart(id, r.hostToken);
+  svc.control(id, r.hostToken, { type: 'host:skip', turn: r.game.turn.number });
+  svc.control(id, r.hostToken, { type: 'host:pause' });
+  svc.stop();
+  fs.writeFileSync(svc.store.fileFor('broken'), JSON.stringify({ game: { id: 'broken' }, hostToken: '' }));
+  const loaded = boot();
+  assert.equal(loaded.records.size, 1);
+  const saved = loaded.getRecord(id);
+  assert.ok(saved.game.paused);
+  loaded.runAiStep(id);
+  assert.equal(saved.rev, r.rev);
+  loaded.control(id, r.hostToken, { type: 'host:unpause' });
+  assert.ok(loaded.aiTimers.has(id));
+  clock += 1000;
+  assert.equal(loaded.tokenInfo(r.teamTokens.t0), null);
+  assert.throws(() => loaded.assertHost(id, r.hostToken), { code: 'INVALID_HOST_TOKEN' });
+  assert.equal(loaded.aiTimers.size, 0);
+  assert.ok(fs.existsSync(svc.store.fileFor(id)));
+  assert.equal(boot().records.size, 0);
+});

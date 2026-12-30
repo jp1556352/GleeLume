@@ -5,7 +5,7 @@
 
 export const GAME = {
   id: 'wrenfield',
-  title: 'The Wrenfield Vanishing',
+  title: 'Clue & Seek',
   subtitle: 'A GleeLume Mystery',
   provisionalName: true,
   tagline: 'Someone is missing at Wrenfield Hall. Work together, follow the clues and uncover the truth.',

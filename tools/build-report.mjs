@@ -325,11 +325,19 @@ const ISSUES = [
 // Document children
 // ---------------------------------------------------------------------------
 const children = [];
+// Keep the independent findings separate from the original release history.
+for (const line of readText(path.join(ROOT, 'docs', 'AUDIT.md')).split(/\r?\n/)) {
+  if (line.startsWith('# ')) children.push(H1(line.slice(2)));
+  else if (line.startsWith('## ')) children.push(H2(line.slice(3)));
+  else if (line.trim()) children.push(P(line));
+}
+children.push(H1('Historical release appendix', { pageBreakBefore: true }));
+children.push(P('The original build notes below describe the previous release. For current sessions, deployment and verification use the independent audit above.'));
 
 // Cover
 children.push(
   new Paragraph({ spacing: { before: 900, after: 60 }, children: [tr('GleeLume', { size: 30, bold: true, color: GOLD })] }),
-  new Paragraph({ spacing: { after: 40 }, children: [tr('The Wrenfield Vanishing', { size: 56, bold: true, color: NAVY })] }),
+  new Paragraph({ spacing: { after: 40 }, children: [tr('Clue & Seek', { size: 56, bold: true, color: NAVY })] }),
   new Paragraph({ spacing: { after: 200 }, children: [tr('A GleeLume Mystery — multiplayer deduction board game', { size: 26, italics: true, color: BLUE })] }),
   new Paragraph({ spacing: { after: 80 }, children: [tr('Issue report, test evidence and release summary', { size: 24, bold: true })] }),
   spacer(200),
@@ -350,7 +358,7 @@ children.push(
 
 // 1. Executive summary
 children.push(H1('1. Executive summary'));
-children.push(P('The Wrenfield Vanishing is an original, programmatically illustrated multiplayer deduction game for 6–24 team seats around one shared TV screen, with one phone controller per human team and AI investigators filling empty seats. It was built inside the existing GleeLume repository without modifying the unrelated VentureEmpire or TradeFloorGames projects.'));
+children.push(P('Clue & Seek is an original, programmatically illustrated multiplayer deduction game for 6–24 team seats around one shared TV screen, with one phone controller per human team and AI investigators filling empty seats. It was built inside the existing GleeLume repository without modifying the unrelated VentureEmpire or TradeFloorGames projects.'));
 children.push(P('All gameplay rules run in a pure shared engine used by both browser and server; the Node server is authoritative, holds the solution and every private hand, and sends role-specific views. The TV never receives cards or the solution; phones receive only their own team’s data. Real-time play uses authenticated WebSockets with per-team unguessable tokens, reconnect/resume, duplicate-action protection and atomic JSON saves.'));
 children.push(H3('Completion status'));
 children.push(table(['Area', 'Status', 'Evidence'], [
@@ -653,7 +661,7 @@ children.push(P('Deployment options, reverse-proxy snippets (Caddy/Nginx), TLS/W
 // 11. Outstanding design decisions
 children.push(H1('11. Outstanding design decisions (provisional values)'));
 [
-  'Naming: “The Wrenfield Vanishing — A GleeLume Mystery”, Wrenfield Hall, the 24 residents, 3 witnesses and 10 room names are all provisional and centralised for easy replacement before release.',
+  'Naming: “Clue & Seek — A GleeLume Mystery”, Wrenfield Hall, the 24 residents, 3 witnesses and 10 room names are all provisional and centralised for easy replacement before release.',
   'Lobby defaults differ between the engine (6 teams / 6 humans / 1 die) and the TV lobby UI (8 teams / 4 humans / 2 dice). Confirm the product default; both are valid configurations and all tests pass for both.',
   'Mystery count for 8–11 teams is 1 under max(1, floor(teams/6)); confirm this matches the intended “one per six players” rounding for incomplete groups.',
   'Two accusation lives per team and one question/rescue per turn are provisional balance values; playtesting may tune them.',
@@ -677,7 +685,7 @@ children.push(P([tr('End of report — generated ', { italics: true, color: '555
 // ---------------------------------------------------------------------------
 const doc = new Document({
   creator: 'GleeLume build agent',
-  title: 'GleeLume — The Wrenfield Vanishing — Issue Report',
+  title: 'GleeLume — Clue & Seek — Issue Report',
   description: 'Issue report, test results and release summary for the Wrenfield mystery game.',
   styles: {
     default: { document: { run: { font: FONT, size: 20 }, paragraph: { spacing: { line: 276 } } } },
@@ -698,7 +706,7 @@ const doc = new Document({
   },
   sections: [{
     properties: { page: { margin: { top: 1000, bottom: 1000, left: 1050, right: 1050 } } },
-    headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'BFC9D9', space: 4 } }, children: [tr('GleeLume · The Wrenfield Vanishing · Issue Report', { size: 16, color: '6B7688' })] })] }) },
+    headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'BFC9D9', space: 4 } }, children: [tr('GleeLume · Clue & Seek · Issue Report', { size: 16, color: '6B7688' })] })] }) },
     footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [tr('Page ', { size: 16, color: '6B7688' }), new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 16, color: '6B7688' }), tr(' of ', { size: 16, color: '6B7688' }), new TextRun({ children: [PageNumber.TOTAL_PAGES], font: FONT, size: 16, color: '6B7688' })] })] }) },
     children,
   }],

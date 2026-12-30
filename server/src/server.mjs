@@ -68,6 +68,7 @@ export function createApp(options = {}) {
     aiStepMs: Number.isFinite(aiStepMs) ? aiStepMs : 1200,
     rng: options.rng,
     now: options.now,
+    sessionMs: options.sessionMs,
   });
 
   const hostSockets = new Map(); // gameId -> Set<ws>
@@ -95,8 +96,7 @@ export function createApp(options = {}) {
     return view;
   }
 
-  function teamViewFor(rec, teamIndex) {
-    const pres = presence(rec.game.id);
+  function teamViewFor(rec, teamIndex, pres = presence(rec.game.id)) {
     pres.aiThinking = Boolean(service.aiActive(rec.game));
     const view = buildTeamView(rec.game, teamIndex, pres);
     view.rev = rec.rev;
@@ -113,11 +113,14 @@ export function createApp(options = {}) {
     }
     const map = teamSockets.get(gameId);
     if (map) {
+      const pres = presence(gameId);
       for (const [teamIndex, set] of map) {
         if (set.size === 0) continue;
         if (teamIndex >= rec.game.teams.length) continue;
-        const payload = JSON.stringify({ type: 'team:update', view: teamViewFor(rec, teamIndex) });
-        for (const ws of set) if (ws.readyState === 1) ws.send(payload);
+        const payload = JSON.stringify({ type: 'team:update', view: teamViewFor(rec, teamIndex, pres) });
+        for (const ws of set) {
+          if (ws.readyState === 1 && ws.meta.token === rec.teamTokens[rec.game.teams[teamIndex].id]) ws.send(payload);
+        }
       }
     }
   }
@@ -125,6 +128,15 @@ export function createApp(options = {}) {
   service.setHooks({
     presence,
     broadcast,
+    expired(id) {
+      for (const ws of wss.clients) {
+        if (ws.meta.gameId !== id) continue;
+        sendError(ws, null, 'INVALID_TOKEN', 'This session expired after inactivity.');
+        ws.close(4001, 'expired');
+      }
+      hostSockets.delete(id);
+      teamSockets.delete(id);
+    },
     onTokensRevoked(revoked) {
       for (const client of wss.clients) {
         if (client.meta && client.meta.role === 'team' && revoked.includes(client.meta.token)) {
@@ -355,6 +367,15 @@ export function createApp(options = {}) {
         return;
       }
 
+      case 'host:pause':
+      case 'host:unpause':
+      case 'host:skip':
+      case 'host:replace':
+        if (ws.meta.role !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Host only.');
+        service.control(ws.meta.gameId, ws.meta.hostToken, msg);
+        sendJson(ws, { type: 'ack', reqId, ok: true });
+        return;
+
       case 'host:start': {
         if (ws.meta.role !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Only the host can start the game.');
         const rec = service.hostStart(ws.meta.gameId, ws.meta.hostToken);
@@ -369,8 +390,9 @@ export function createApp(options = {}) {
           ws.close(4001, 'invalid token');
           return;
         }
-        attachTeam(ws, info.record.game.id, info.teamIndex, msg.token);
-        sendJson(ws, { type: 'team:welcome', reqId, gameId: info.record.game.id, view: teamViewFor(info.record, info.teamIndex) });
+        const session = service.pair(info);
+        attachTeam(ws, info.record.game.id, info.teamIndex, session);
+        sendJson(ws, { type: 'team:welcome', session, reqId, gameId: info.record.game.id, view: teamViewFor(info.record, info.teamIndex) });
         broadcast(info.record.game.id);
         return;
       }
@@ -389,6 +411,7 @@ export function createApp(options = {}) {
 
   // Heartbeat: drop half-open sockets so connection indicators stay accurate.
   const heartbeat = setInterval(() => {
+    for (const id of service.records.keys()) service.getRecord(id);
     for (const ws of wss.clients) {
       if (ws.meta && ws.meta.alive === false) { ws.terminate(); continue; }
       if (ws.meta) ws.meta.alive = false;

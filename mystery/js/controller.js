@@ -1,4 +1,4 @@
-// The Wrenfield Vanishing — private phone controller.
+// Clue & Seek — private phone controller.
 //
 // Each phone holds one team's join token. It receives only that team's private
 // view from the authoritative server: its own cards, notebook, room observations
@@ -13,7 +13,7 @@ import { deriveKnowledge, describeHints } from '../../shared/knowledge.mjs';
 import { portraitSVG, investigatorTokenSVG, diceSVG, logoMarkSVG, icon } from './art.js';
 import { Connection, RequestError, wsUrl, nextReqId } from './net.js';
 import { loadTeamToken, saveTeamToken, clearTeamToken } from './settings.js';
-import { esc, qs, qsa, announce, openModal, timeAgo } from './ui.js';
+import { esc, qs, qsa, announce, openModal, closeAllModals, timeAgo } from './ui.js';
 import { rulesHTML, QUICK_TIPS } from './rules.js';
 
 const SETTINGS_KEY = 'gleelume.controllerSettings.v1';
@@ -140,10 +140,13 @@ function focusHeading(selector) {
 function readJoinToken() {
   try {
     const u = new URL(location.href);
-    const raw = (u.searchParams.get('join') || '').trim();
+    const fragment = new URLSearchParams(u.hash.slice(1));
+    const raw = (fragment.get('join') ?? u.searchParams.get('join') ?? '').trim();
+    if ((fragment.has('join') || u.searchParams.has('join')) && raw.length < 16) return null;
     if (raw.length >= 16) {
       // Keep the private token out of the address bar after the first load.
       try {
+        u.hash = '';
         u.searchParams.delete('join');
         history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''));
       } catch { /* ignore */ }
@@ -160,7 +163,10 @@ function setFatal(code, title, message) {
   state.fatal = { code, title, message };
   state.view = null;
   try { if (state.conn) state.conn.close(); } catch { /* ignore */ }
-  if (['INVALID_TOKEN', 'SEAT_CHANGED', 'NO_TOKEN', 'NO_SERVER'].includes(code)) clearTeamToken();
+  if (code !== 'NO_SERVER' && loadTeamToken()?.token === state.token) clearTeamToken();
+  closeAllModals();
+  state.results = [];
+  for (const panel of qsa('[role="tabpanel"]')) panel.replaceChildren();
   renderFatal();
   showScreen('error');
   paintConn();
@@ -206,6 +212,7 @@ function startConnection() {
     url: wsUrl(),
     onStatus: (status) => {
       state.connStatus = status;
+      if (status !== 'open' && state.tab === 'cards') selectTab('turn');
       if (status === 'open') { state.everConnected = true; state.connSlow = false; }
       paintConn();
     },
@@ -238,6 +245,8 @@ async function sendHello() {
 
 function onWelcome(res) {
   if (state.fatal || !res || !res.view) return;
+  state.token = res.session;
+  saveTeamToken(res.session);
   const first = !state.view;
   state.everConnected = true;
   state.connSlow = false;
@@ -266,6 +275,10 @@ function handleMessage(msg) {
 // ---------------------------------------------------------------------------
 function applyView(view) {
   if (!view || typeof view !== 'object' || !view.you || state.fatal) return;
+  if (view.paused && !state.view?.paused) {
+    closeAllModals();
+    announce('Game paused by the host.');
+  }
   const prev = state.view;
   if (prev && typeof prev.rev === 'number' && typeof view.rev === 'number' && view.rev < prev.rev) return;
 
@@ -528,6 +541,7 @@ function paintConn() {
   let msg = '';
   if (!state.fatal && state.screen !== 'error') {
     if (state.view) {
+      if (open && state.view.paused) msg = 'Game paused by the host.';
       if (!open) msg = 'Connection lost — reconnecting… Your team seat is saved and this page will catch up automatically.';
     } else if (state.screen === 'loading' && state.connSlow) {
       msg = 'Still trying to reach the game server…';
@@ -586,7 +600,7 @@ function renderLobby() {
     </section>
     <section class="card" aria-labelledby="lobby-private-h">
       <h2 id="lobby-private-h">Your phone is private</h2>
-      <p class="card-sub mb0">Only this phone shows your evidence cards, your notes and what you find when searching a room. The big screen shows public information only. If you lose connection or close the page, open this link again to return to your seat.</p>
+      <p class="card-sub mb0">Only this phone shows your evidence cards, your notes and what you find when searching a room. The big screen shows public information only. Reload this page in the same browser to reconnect. If needed, ask the host for a new QR code.</p>
     </section>`;
 }
 
@@ -597,7 +611,7 @@ function turnPanelKey(v) {
   const you = v.you;
   const t = v.turn;
   return JSON.stringify([
-    v.gameId, v.status, v.disappearancesRemaining, v.aiThinking,
+    v.gameId, v.status, v.paused, v.disappearancesRemaining, v.aiThinking,
     you.name, you.canAct, you.eliminated, you.cardsWithdrawn, you.lives, you.rescueCount,
     t ? [t.number, t.phase, t.activeTeamIndex, t.total, t.dice, t.questionUsed, t.rescueUsed, (t.reachable || []).map((r) => `${r.roomId}:${r.cost}`)] : null,
     t ? (v.teams[t.activeTeamIndex] || {}).name : null,
@@ -653,10 +667,10 @@ function renderGame() {
     state.renderKeys.turn = tk;
     qs('#panel-turn').innerHTML = turnPanelHtml(v);
   }
-  const ck = cardsPanelKey(v);
+  const ck = state.tab === "cards" ? cardsPanelKey(v) : null;
   if (state.renderKeys.cards !== ck) {
     state.renderKeys.cards = ck;
-    qs('#panel-cards').innerHTML = cardsPanelHtml(v);
+    qs('#panel-cards').innerHTML = ck ? cardsPanelHtml(v) : '';
   }
   const nk = notesPanelKey(v);
   if (state.renderKeys.notes !== nk) {
@@ -673,7 +687,12 @@ function focusTurnHeading() {
 
 function selectTab(name, { focusTab = false } = {}) {
   if (!['turn', 'cards', 'notes'].includes(name)) return;
+  if (name === 'cards' && state.connStatus !== 'open') {
+    announce('Reconnect to view your cards.');
+    return;
+  }
   state.tab = name;
+  if (state.view && state.screen === 'game') renderGame();
   for (const t of qsa('.tabbar [role="tab"]')) {
     const on = t.dataset.tab === name;
     t.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -689,6 +708,7 @@ function selectTab(name, { focusTab = false } = {}) {
 // Turn panel
 // ---------------------------------------------------------------------------
 function turnPanelHtml(v) {
+  if (v.paused) return '<h2 data-turn-heading tabindex="-1">Game paused</h2><p>Wait for the host to resume play.</p>';
   const you = v.you;
   const turn = v.turn;
   const out = [];
@@ -1575,7 +1595,7 @@ function init() {
     return;
   }
   state.token = join.token;
-  if (join.source === 'url') saveTeamToken(join.token);
+
 
   if (!wsUrl()) {
     setFatal('NO_SERVER', 'No game server is connected', 'This page cannot reach a live game server. Open the controller from the address where the game server is running, or scan the QR code shown on the lobby screen.');
@@ -1593,3 +1613,12 @@ function init() {
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.tab === 'cards') selectTab('turn');
+});
+
+// Scanning a replacement code in the same tab changes only the fragment.
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#join=')) location.reload();
+});

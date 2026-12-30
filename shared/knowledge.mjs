@@ -1,4 +1,4 @@
-// Knowledge derivation and deductive reasoning for The Wrenfield Vanishing.
+// Knowledge derivation and deductive reasoning for Clue & Seek.
 // Pure module shared by the browser (team notebook) and the server (AI players).
 // Everything here is derived ONLY from information a team legitimately holds:
 // its private cards, its own room observations, its own question answers, and

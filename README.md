@@ -4,7 +4,7 @@
 one phone per team, no downloads and no accounts.
 
 This repository contains the GleeLume hub and its first game,
-**The Wrenfield Vanishing — A GleeLume Mystery** (working title; the name, cast and
+**Clue & Seek — A GleeLume Mystery** (working title; the name, cast and
 rooms are provisional and easy to change — see [Renaming things](#renaming-things)).
 
 ## What is in this repository
@@ -32,9 +32,9 @@ npm start         # http://localhost:8080
 ```
 
 1. On the TV / shared screen open <http://localhost:8080/> and choose
-   **Play The Wrenfield Vanishing** → **New game**.
+   **Play Clue & Seek** → **New game**.
 2. In the lobby, each human seat shows a QR code and a link
-   (`http://localhost:8080/mystery/controller.html?join=…`). Scan it with a phone
+   (`http://localhost:8080/mystery/controller.html#join=…`). Scan it with a phone
    on the same Wi-Fi, or open the link in another browser tab/window to act as that team.
 3. The host presses **Start the investigation**.
 
@@ -48,7 +48,8 @@ built-in AI investigators, so a single person can start a six-seat game immediat
 
 ## Tests
 
-All tests were run locally on Windows with Node 26 and Microsoft Edge. Logs and
+See [the independent audit](docs/AUDIT.md) for current results and outstanding checks.
+The original tests were run locally on Windows with Node 26 and Microsoft Edge. Logs and
 screenshots are written to `tools/artifacts/` (git-ignored).
 
 | Suite | Command | Last result |
@@ -112,8 +113,8 @@ is scanned with axe-core in the end-to-end test.
   Each phone receives only its own hand, notebook, observations and notifications.
   The host token and other teams' join tokens are never sent to a phone.
 - **Tokens.** Host and team tokens are 24 random bytes (base64url). Opening a
-  controller link with a team token exchanges it for a seat-bound connection;
-  the token is removed from the address bar and kept in `localStorage` for
+  controller link exchanges a one-use invite for a separate session. The invite
+  is stripped from the address bar. Only the session is kept in `localStorage` for
   reconnect. Reducing the number of human seats revokes that seat's token and
   closes any controller using it (`SEAT_CHANGED`).
 - **Reconnect and resume.** Refreshing a phone rejoins the same seat and hand.
@@ -140,7 +141,7 @@ The game title, hall, rooms, cast, witnesses and investigators are data, not cod
   (24 AI personas).
 - `mystery/index.html`, `index.html`, `hub.css`, `mystery/js/rules.js` — a few
   places where the title/tagline is written directly in static markup and rules
-  copy. Search for `Wrenfield`.
+  copy. Search for `Clue & Seek` and its HTML-escaped form.
 
 ## Known limitations and open items
 
@@ -151,8 +152,8 @@ See [docs/ISSUES.md](docs/ISSUES.md) and the Word report. In short:
   persistent disk and owner credentials. Until one is provided, multiplayer only
   runs on a local/self-hosted server (or a static Pages front end pointed at a Node
   server via `mystery/js/config.js`).
-- A controller link is also the team's seat: anyone who opens the same link controls
-  the same team, so treat invite links like a house key. AI seats cannot be turned
+- Show each invite only to its team. The first browser to pair gets the seat.
+  Use **New QR** for a lost offline phone and **Pause** to stop play. AI seats cannot be turned
   into phone seats mid-game; choose human seats in the lobby first.
 - The UI is English-only (en-GB); scores are not persisted to a long-term
   leaderboard.

@@ -18,6 +18,7 @@ export function buildPublicView(game, presence = {}) {
   return {
     gameId: game.id || null,
     status: game.status,
+    paused: Boolean(game.paused),
     config: { ...game.config },
     castIds: [...(game.castIds || [])],
     disappearancesTotal: total,
@@ -78,7 +79,7 @@ export function buildTeamView(game, teamIndex, presence = {}) {
   const base = buildPublicView(game, presence);
   const t = game.teams[teamIndex];
   if (!t) return null;
-  const canAct = base.status === 'playing' && !t.eliminated && base.turn && base.turn.activeTeamIndex === t.index;
+  const canAct = !base.paused && base.status === 'playing' && !t.eliminated && base.turn && base.turn.activeTeamIndex === t.index;
   return {
     ...base,
     you: {
