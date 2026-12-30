@@ -29,7 +29,7 @@ export class FileStore {
       rev: record.rev,
       actionLog: record.actionLog || null,
     });
-    fs.writeFileSync(tmp, payload, 'utf8');
+    fs.writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600, flush: true });
     fs.renameSync(tmp, file);
   }
 
@@ -45,13 +45,23 @@ export class FileStore {
       try {
         const raw = fs.readFileSync(path.join(this.dir, f), 'utf8');
         const rec = JSON.parse(raw);
-        if (rec && rec.game && rec.game.id && typeof rec.hostToken === 'string') {
-          rec.rev = rec.rev || 0;
-          out.push(rec);
-        }
+        const g = rec?.game;
+        if (rec?.version !== 1 || !g || this.fileFor(g.id) !== path.join(this.dir, f)
+          || !Number.isFinite(rec.updatedAt) || typeof rec.hostToken !== 'string' || rec.hostToken.length !== 32
+          || ![g.castIds, g.solution, g.announcements].every(Array.isArray)
+          || !Array.isArray(g.teams) || g.teams.length !== g.config?.teamCount
+          || !['lobby', 'playing', 'finished'].includes(g.status)
+          || (g.status === 'playing' && !g.teams[g.turn?.activeTeamIndex])
+          || !g.teams.every((t, i) => t?.index === i
+            && [t.cards, t.notebook, t.observations, t.accusationLog, t.notifications].every(Array.isArray)
+            && (t.isAI || typeof rec.teamTokens?.[t.id] === 'string'))
+          || (rec.actionLog != null && (!Array.isArray(rec.actionLog) || !rec.actionLog.every(e => typeof e?.key === 'string'))))
+          throw new Error('Invalid save structure');
+        rec.rev = rec.rev || 0;
+        out.push(rec);
       } catch (err) {
         // Do not let one corrupt file stop the server; keep it for inspection.
-        console.error(`[store] Skipping unreadable save ${f}: ${err.message}`);
+        console.error(`[store] Skipping unreadable save ${f}`);
       }
     }
     return out;

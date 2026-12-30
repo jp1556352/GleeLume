@@ -1,4 +1,4 @@
-# Deploying GleeLume and The Wrenfield Vanishing
+# Deploying GleeLume and Clue & Seek
 
 The project has two parts with different hosting needs:
 
@@ -21,7 +21,7 @@ local machine or LAN with no hosting at all (see the README).
 | --- | --- | --- |
 | `PORT` | `8080` | TCP port to listen on (most platforms set this for you). |
 | `HOST` | `0.0.0.0` | Interface to bind. Use `127.0.0.1` when a local reverse proxy terminates TLS. |
-| `PUBLIC_BASE_URL` | *(empty)* | The public origin players use, e.g. `https://gleelume.example.org`. Used to build the QR / invite links (`${PUBLIC_BASE_URL}/mystery/controller.html?join=…`). If empty, the server guesses from the request's Host header or its LAN IP, which is fine locally but **must be set in production**. No trailing slash. |
+| `PUBLIC_BASE_URL` | *(empty)* | The public origin players use, e.g. `https://gleelume.example.org`. Used to build the QR / invite links (`${PUBLIC_BASE_URL}/mystery/controller.html#join=…`). If empty, the server guesses from the request's Host header or its LAN IP, which is fine locally but **must be set in production**. No trailing slash. |
 | `DATA_DIR` | `server/data` | Where saved games are written (`<DATA_DIR>/games/<gameId>.json`). Point it at a persistent disk in production. |
 | `AI_STEP_MS` | `1200` | Pause between automated AI actions, in milliseconds. Lower values make AI turns faster. |
 
@@ -125,7 +125,9 @@ copy must be told where it is.
 1. Deploy the Node server somewhere public with `PUBLIC_BASE_URL=https://<backend-host>`
    (Option A). It keeps serving the game files too, including the controller pages
    that QR codes open.
-2. In the repository, edit `mystery/js/config.js`:
+2. Set the public Actions repository variable `GAME_SERVER_URL` to the HTTPS
+   backend origin. The assembly step writes it only into the published copy.
+   Never put credentials in this setting. Alternatively edit `mystery/js/config.js`:
 
    ```js
    window.GLEELUME_CONFIG = {
@@ -133,11 +135,13 @@ copy must be told where it is.
    };
    ```
 
-   When `gameServerUrl` is empty the apps use their own origin (same-origin `/ws`
+   With an empty setting, github.io shows a missing-server notice. Other hosts use their own origin (same-origin `/ws`
    and `/mystery/controller.html`). When it is set, the TV and controllers open the
    WebSocket at `${gameServerUrl}/ws` and invite links use the server's
    `PUBLIC_BASE_URL`.
-3. Commit, push, enable **Settings → Pages → Deploy from a branch: `main`, `/` (root)**.
+3. Select **Settings → Pages → GitHub Actions**. Run the Pages workflow on
+   main after configuring the variable. Verify the artifact locally with
+   `node --test tools/pages.test.mjs`.
 4. The hub is then at `https://<owner>.github.io/GleeLume/` and the game at
    `https://<owner>.github.io/GleeLume/mystery/`. Because all paths in the site are
    relative (`../assets/…`, `../shared/…`, `mystery/`), the same files work at the
@@ -150,7 +154,7 @@ Notes:
 - If you would rather open controller pages from the Pages site than from the
   backend, the Pages copy of `mystery/js/config.js` must still contain the
   `gameServerUrl` value (it is the same file), and `PUBLIC_BASE_URL` on the backend
-  should then be set to the Pages origin so QR codes point there.
+  should then be set to `https://<owner>.github.io/GleeLume`, including the project path.
 - GitHub Pages does not let you set response headers, so the CSP and other security
   headers described above apply only to pages served by the Node server. The Pages
   copy is still fully static (no inline event handlers, scripts only from self).
@@ -161,8 +165,8 @@ Notes:
 
 - `npm start`, then open `http://localhost:8080/` on the shared screen.
 - Phones on the same Wi-Fi use the laptop's LAN address (printed at startup, e.g.
-  `http://192.168.1.20:8080/`). If the TV was opened at `localhost`, the QR codes
-  will contain `localhost` and will not work on phones — open the TV page on the LAN
+  `http://192.168.1.20:8080/`). If the TV was opened at `localhost`, the server guesses the LAN address,
+  which may select the wrong interface — open the TV page on the LAN
   address (or set `PUBLIC_BASE_URL=http://192.168.1.20:8080`) before sharing QR codes.
   The lobby also shows each seat's full link so it can be typed manually.
 - Windows Firewall may ask to allow Node.js on private networks the first time.
@@ -171,7 +175,7 @@ Notes:
 
 ---
 
-## Current deployment status
+## Original deployment history (see [audit](AUDIT.md) for current checks)
 
 - **GitHub Pages is enabled** for `https://jp1556352.github.io/GleeLume/`
   (source `main` / root initially, then switched to the **GitHub Actions**

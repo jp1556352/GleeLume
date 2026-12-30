@@ -28,6 +28,15 @@ for (const d of DIRS) {
   });
 }
 
+// Optional public Pages setting. Never put secrets into client configuration.
+if (process.env.GAME_SERVER_URL) {
+  const url = new URL(process.env.GAME_SERVER_URL);
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/')
+    throw new Error('GAME_SERVER_URL must be a public HTTPS origin');
+  fs.writeFileSync(path.join(OUT, 'mystery/js/config.js'),
+    `window.GLEELUME_CONFIG = ${JSON.stringify({ gameServerUrl: url.origin })};\n`);
+}
+
 // Fail the build loudly if the essential entry points are missing.
 const required = [
   'index.html',

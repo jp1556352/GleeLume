@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
-  "description": "Authoritative WebSocket game server and static host for GleeLume — The Wrenfield Vanishing",
+  "description": "Authoritative WebSocket game server and static host for GleeLume — Clue & Seek",
   "scripts": {
     "start": "node src/server.mjs",
     "test": "node --test --test-reporter=tap test/engine.test.mjs test/knowledge.test.mjs test/ai.test.mjs test/server.test.mjs"

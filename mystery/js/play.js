@@ -1,4 +1,4 @@
-// The Wrenfield Vanishing — shared TV / host display application.
+// Clue & Seek — shared TV / host display application.
 //
 // The TV is a pure view of the server's public view (plus join URLs in the lobby,
 // which never leave the host connection). Every rule and every random roll is
@@ -17,7 +17,7 @@ import { qrSvg } from './qr.js';
 import {
   loadTvSettings, saveTvSettings, applyTvSettings, loadSavedGames, rememberGame, forgetGame,
 } from './settings.js';
-import { esc, qs, qsa, announce, openModal, closeAllModals, timeAgo } from './ui.js';
+import { esc, qs, qsa, announce, dialogConfirm, openModal, closeAllModals, timeAgo } from './ui.js';
 import { rulesHTML } from './rules.js';
 
 // Lobby defaults: a friendly mid-size game. The host can change everything
@@ -178,7 +178,7 @@ function paintConn() {
     if (state.creating || state.resuming) text = 'Connecting to the game server…';
     else if (activity) text = 'Connection to the game server was lost — your game is saved. Reconnecting…';
     else if (state.pendingHost) text = state.pendingHost.type === 'create' ? 'Connecting to the game server to set up your lobby…' : 'Connecting to the game server to reopen your saved game…';
-    else if (state.connSlow) {
+    else if (state.connSlow || !wsUrl()) {
       if (!wsUrl()) text = 'No game server address is configured for this page. Open the game from the GleeLume server (see docs/DEPLOYMENT.md) to host a game.';
       else if (state.everConnected) text = 'Connection to the game server was lost — trying to reconnect…';
       else text = 'Looking for the game server… If this message stays, check that the GleeLume server is running and reachable.';
@@ -191,7 +191,7 @@ function paintConn() {
   }
 
   // Menu buttons
-  const busy = state.creating || state.resuming || Boolean(state.pendingHost);
+  const busy = !wsUrl() || state.creating || state.resuming || Boolean(state.pendingHost);
   const newBtn = qs('#btn-new-game');
   const contBtn = qs('#btn-continue');
   if (newBtn) newBtn.disabled = busy;
@@ -210,8 +210,12 @@ const SCREEN_TITLES = {
 
 function setScreen(name, { focus = true } = {}) {
   if (state.screen !== name) closeAllModals();
+  if (name !== 'lobby') seatCodes.clear();
   state.screen = name;
   for (const el of qsa('[data-screen]')) el.hidden = el.dataset.screen !== name;
+  const main = qs(`[data-screen="${name}"] main`);
+  main.tabIndex = -1;
+  qs('.skip-link').hash = main.id;
   if (name === 'menu') renderMenu();
   if (name === 'lobby' && state.view) renderLobby();
   if (name === 'game' && state.view) renderGame();
@@ -597,6 +601,8 @@ function renderLobby() {
   paintConn();
 }
 
+// Avoid regenerating every remaining QR matrix on each phone arrival.
+const seatCodes = new Map();
 function seatHtml(team, view, joined) {
   const inv = INVESTIGATOR_BY_ID[team.investigatorId] || INVESTIGATOR_BY_ID.hartley;
   const token = investigatorTokenSVG(inv, { size: 46 });
@@ -612,7 +618,11 @@ function seatHtml(team, view, joined) {
     </article>`;
   }
   const url = view.joinUrls ? view.joinUrls[team.id] : '';
-  const qr = url ? qrSvg(url, { size: 200, label: `Join QR code for ${team.name}, seat ${team.index + 1}` }) : '';
+  const label = `Join QR code for ${team.name}, seat ${team.index + 1}`;
+  const cached = seatCodes.get(team.id);
+  const qr = !url ? '' : cached?.url === url && cached.label === label ? cached.qr : qrSvg(url, { size: 200, label });
+  if (url) seatCodes.set(team.id, { url, label, qr });
+  else seatCodes.delete(team.id);
   const status = joined
     ? `<span class="pill pill-ok">${icon('check', 14)} Phone joined</span>`
     : '<span class="pill pill-dark">Waiting for phone</span>';
@@ -628,7 +638,7 @@ function seatHtml(team, view, joined) {
     ${url ? `<div class="qr-box">${qr}</div>
     <code class="join-url">${esc(url)}</code>
     <p class="seat-hint">${icon('qr', 16)}<span>Scan with a phone camera to open this team's private controller.</span></p>`
-      : '<p class="seat-ai-note">Invite link unavailable. Try remaking the lobby.</p>'}
+      : joined ? '' : replaceButton(team)}
   </article>`;
 }
 
@@ -721,10 +731,35 @@ function announceChanges(prev, view) {
 // ---------------------------------------------------------------------------
 const BOARD_ROOMS = ['library', 'ballroom', 'conservatory', 'study', 'entrance', 'dining', 'drawing', 'music', 'games'];
 
+function replaceButton(team) {
+  return `<button class="btn btn-ghost btn-sm" data-action="replace" data-seat="${esc(team.id)}">New QR for ${esc(team.name)}</button>`;
+}
+
+async function hostControl(action, btn) {
+  const turn = state.view.turn?.number;
+  const teamId = btn.dataset.seat;
+  if (action === 'skip' || action === 'replace') {
+    const ok = await dialogConfirm({
+      title: action === 'skip' ? 'Skip this offline turn?' : 'Replace this phone?',
+      body: action === 'skip' ? '<p>The team keeps its cards and lives.</p>' : '<p>The old phone will lose access. Only show the new code to this team.</p>',
+      danger: true,
+    });
+    if (!ok) return;
+  }
+  try {
+    await state.conn.request({ type: 'host:' + action, turn, teamId });
+    if (action === 'pause' || action === 'unpause') {
+      qs('#game-top [data-action="pause"], #game-top [data-action="unpause"]')?.focus();
+    }
+  } catch (err) {
+    openModal({ title: 'Could not change play', body: `<p>${esc(err.message)}</p>` });
+  }
+}
+
 function renderGame() {
   const view = state.view;
   if (!view) return;
-  const key = `${view.gameId}:${view.rev}:${view.status}`;
+  const key = `${view.gameId}:${view.rev}:${view.status}:${view.teams.map(t => Number(t.connected)).join("")}`;
   if (state.screen === 'game' && state.renderedGameKey === key) return;
   state.renderedGameKey = key;
 
@@ -747,6 +782,7 @@ function renderGame() {
       <span class="top-stat">${icon('search', 18)}<span>${view.disappearancesRemaining} of ${view.disappearancesTotal} ${view.disappearancesTotal === 1 ? 'case' : 'cases'} open</span></span>
       <span class="top-stat">${icon('users', 18)}<span>${view.config.teamCount} teams</span></span>
       <span class="spacer"></span>
+      ${playing ? `<button class="btn btn-primary btn-sm" data-action="${view.paused ? 'unpause' : 'pause'}">${view.paused ? 'Resume' : 'Pause'}</button>` : ''}
       ${view.result ? `<button type="button" class="btn btn-primary btn-sm" data-action="open-result">${icon('trophy', 18)}<span>Final results</span></button>` : ''}
       <button type="button" class="btn btn-ghost btn-sm" data-action="open-rules">${icon('book', 18)}<span>Rules</span></button>
       <button type="button" class="btn btn-ghost btn-sm" data-action="open-settings">${icon('gear', 18)}<span>Settings</span></button>
@@ -852,7 +888,14 @@ function turnCardHtml(view, playing, turn, activeTeam) {
   }
   const inv = INVESTIGATOR_BY_ID[activeTeam.investigatorId] || INVESTIGATOR_BY_ID.hartley;
   const parts = [];
-  if (playing) {
+  if (playing && view.paused) parts.push('<p role="status">Game paused</p>');
+  if (playing && activeTeam.connected === false) {
+    const url = view.joinUrls[activeTeam.id];
+    parts.push(`<p role="status">Phone offline. Wait for reconnection.</p>
+      ${url ? `<div class="qr-box">${qrSvg(url, { label: 'Join ' + activeTeam.name })}</div><code class="join-url">${esc(url)}</code>` : replaceButton(activeTeam)}
+      ${view.paused ? '' : '<button class="btn btn-ghost btn-sm" data-action="skip">Skip offline turn</button>'}`);
+  }
+  if (playing && !view.paused) {
     if (turn.phase === 'awaiting-roll') {
       if (view.aiThinking) {
         parts.push(`<p class="turn-line"><span class="thinking">${icon('spark', 18)}<span>AI investigator is thinking<span class="dots">…</span></span></span></p>`);
@@ -869,7 +912,7 @@ function turnCardHtml(view, playing, turn, activeTeam) {
       turn.rescueUsed ? `<span class="pill pill-ok">${icon('check', 14)} Rescue attempted</span>` : '<span class="pill pill-dark">Rescue available</span>',
     ].join('');
     parts.push(`<div class="turn-chips">${chips}</div>`);
-  } else {
+  } else if (!playing) {
     parts.push(`<p class="turn-line">${icon('flag', 18)}<span>The game is over. Open the final results to see how every team finished.</span></p>`);
   }
   return `<div class="turn-head">
@@ -1007,6 +1050,7 @@ function bindEvents() {
     const action = btn.dataset.action;
     if (action === 'open-rules') openRulesModal();
     else if (action === 'open-settings') openSettingsModal();
+    else if (['pause', 'unpause', 'skip', 'replace'].includes(action)) hostControl(action, btn);
     else if (action === 'leave') leaveToMenu();
     else if (action === 'open-result') openResultModal();
     else if (action === 'rules-back') {

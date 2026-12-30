@@ -1,4 +1,4 @@
-// Player-facing rulebook for The Wrenfield Vanishing.
+// Player-facing rulebook for Clue & Seek.
 // One source of truth for the full rules screen, the quick-rules modal on the
 // TV and the short "how to play" sheet on the phone controller.
 
@@ -25,7 +25,7 @@ export const RULE_SECTIONS = [
     html: `
       <ul>
         <li><strong>Teams:</strong> from ${RULES.MIN_TEAMS} to ${RULES.MAX_TEAMS}. The host chooses how many seats are for people; every other seat is filled by an <strong>AI investigator</strong> so at least six teams always take part.</li>
-        <li><strong>Joining:</strong> in the lobby the big screen shows a private QR code for every human team. Each team scans its own code on a phone. A team that joins late can scan its code at any time.</li>
+        <li><strong>Joining:</strong> in the lobby the big screen shows a private QR code for every human team. Each team scans its own code on a phone. Each invite works once. Late teams can scan when their turn arrives.</li>
         <li><strong>Dice:</strong> the host chooses one or two six-sided dice for movement.</li>
         <li><strong>Number of mysteries:</strong> either one mystery, or one mystery per six teams. Incomplete groups of six round <em>down</em>, with a minimum of one: 6–11 teams play one case, 12–17 play two, 18–23 play three and 24 play four.</li>
         <li><strong>Evidence cards:</strong> every possible Missing person and Responsible person has two cards, and every room has one. The three cards belonging to each hidden case are removed, and the rest are dealt as evenly as possible — no team ever has more than one card more than another.<br>A card in your hand proves that person or room is <strong>not</strong> part of the solution.</li>
@@ -117,7 +117,7 @@ export const RULE_SECTIONS = [
     title: 'Accessibility and getting help',
     html: `
       <p>Settings on the big screen and on each controller let you enlarge the text, switch on high contrast and turn off decorative motion. Everything works with a keyboard, focus stays inside dialogs, and status changes are announced to screen readers. No information is shown by colour alone.</p>
-      <p>Progress is saved automatically after every move. If the big screen reloads, choose <strong>Continue saved game</strong>; if a phone drops out, reopen the same link or scan the QR code again to rejoin the same seat.</p>`,
+      <p>Progress is saved automatically after every move. If the big screen reloads, choose <strong>Continue saved game</strong>; if a phone drops out, refresh the controller in the same browser. The host can pause and resume play, replace the active offline phone or skip its turn without costing a life.</p>`,
   },
 ];
 

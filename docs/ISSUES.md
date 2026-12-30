@@ -1,6 +1,8 @@
-# Issue log — The Wrenfield Vanishing (GleeLume Mystery)
+# Issue log — Clue & Seek (GleeLume Mystery)
 
-Every defect, accessibility finding and delivery blocker found while building the
+See [the independent audit](AUDIT.md) for the current issue register and test evidence.
+
+Original build history follows. Every defect, accessibility finding and delivery blocker found while building the
 game, with root cause, reproduction, fix and verification. The same content (with
 the final test tallies) is published in
 `GleeLume-Mystery-Game-Issue-Report.docx` at the repository root.
@@ -365,7 +367,7 @@ inaccessible core flow), **Minor** (noticeable defect with a workaround),
 
 ---
 
-## Test tallies (final run)
+## Test tallies (original run)
 
 | Suite | Result |
 | --- | --- |

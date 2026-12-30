@@ -3,12 +3,12 @@
 
 import crypto from 'node:crypto';
 import {
-  createLobby, updateLobby, startGame, applyRoll, applyMove, applyQuestion, applyRescue, GameError,
+  createLobby, updateLobby, startGame, applyRoll, applyMove, applyQuestion, applyRescue, advanceTurn, GameError,
 } from '../../shared/engine.mjs';
 import { decideQuestion, decideRescue, chooseMove } from '../../shared/ai.mjs';
 import { FileStore } from './store.mjs';
 
-// 32-char base64url token = 192 bits of entropy; game ids are 96 bits.
+// 32-char base64url token = 192 bits of entropy; game ids are 72 bits.
 export function newToken() {
   return crypto.randomBytes(24).toString('base64url');
 }
@@ -30,6 +30,8 @@ export class GameService {
     this.aiStepMs = Number.isFinite(options.aiStepMs) ? options.aiStepMs : 1200;
     this.rng = options.rng || Math.random;
     this.now = options.now || Date.now;
+    this.ttl = options.sessionMs ?? 30 * 86400000;
+    this.snapshots = new Map();
     this.records = new Map();       // gameId -> record
     this.tokenIndex = new Map();    // team token -> {gameId, teamIndex}
     this.aiTimers = new Map();      // gameId -> {key, timer}
@@ -46,11 +48,14 @@ export class GameService {
   load() {
     const saved = this.store.loadAll();
     for (const rec of saved) {
+      if (this.now() - rec.updatedAt >= this.ttl) continue;
+      rec.game.paired ??= {};
       rec.actionCache = new Map(
         Array.isArray(rec.actionLog) ? rec.actionLog.map((e) => [e.key, e.result]) : [],
       );
       rec.actionLog = null;
       this.records.set(rec.game.id, rec);
+      this.snapshots.set(rec.game.id, structuredClone(rec));
       for (const [teamId, token] of Object.entries(rec.teamTokens || {})) {
         const team = rec.game.teams.find((t) => t.id === teamId);
         if (team && !team.isAI) this.tokenIndex.set(token, { gameId: rec.game.id, teamIndex: team.index });
@@ -59,7 +64,7 @@ export class GameService {
     for (const rec of this.records.values()) {
       if (rec.game.status === 'playing') this.scheduleAi(rec.game.id);
     }
-    return saved.length;
+    return this.records.size;
   }
 
   persist(record) {
@@ -68,8 +73,21 @@ export class GameService {
     if (record.actionCache) {
       record.actionLog = [...record.actionCache.entries()].map(([key, result]) => ({ key, result }));
     }
-    this.store.save(record);
+    const id = record.game.id;
+    try {
+      this.store.save(record);
+    } catch {
+      // Never acknowledge or continue from an unsaved turn or token change.
+      for (const token of Object.values(record.teamTokens)) this.tokenIndex.delete(token);
+      const previous = this.snapshots.get(id);
+      if (previous) {
+        Object.assign(record, structuredClone(previous));
+        this.reconcileTokens(record);
+      } else this.records.delete(id);
+      throw new GameError('SAVE_FAILED', 'Could not save this change. Check server storage and retry.');
+    }
     record.actionLog = null;
+    this.snapshots.set(id, structuredClone(record));
   }
 
   commit(gameId) {
@@ -95,6 +113,7 @@ export class GameService {
     let id = newGameId();
     while (this.records.has(id)) id = newGameId();
     game.id = id;
+    game.paired = {};
     game.createdAt = this.now();
     const rec = {
       game,
@@ -114,7 +133,17 @@ export class GameService {
 
   getRecord(gameId) {
     if (typeof gameId !== 'string') return null;
-    return this.records.get(gameId) || null;
+    const rec = this.records.get(gameId);
+    if (!rec) return null;
+    if (this.now() - rec.updatedAt < this.ttl) return rec;
+    // Retain the file for operator recovery, but retire all live capabilities.
+    this.records.delete(gameId);
+    this.snapshots.delete(gameId);
+    clearTimeout(this.aiTimers.get(gameId)?.timer);
+    this.aiTimers.delete(gameId);
+    for (const token of Object.values(rec.teamTokens)) this.tokenIndex.delete(token);
+    this.hooks.expired?.(gameId);
+    return null;
   }
 
   assertHost(gameId, hostToken) {
@@ -129,7 +158,7 @@ export class GameService {
     if (typeof token !== 'string' || token.length < 16) return null;
     const entry = this.tokenIndex.get(token);
     if (!entry) return null;
-    const rec = this.records.get(entry.gameId);
+    const rec = this.getRecord(entry.gameId);
     if (!rec) return null;
     const team = rec.game.teams[entry.teamIndex];
     if (!team || team.isAI) return null;
@@ -151,6 +180,7 @@ export class GameService {
     }
     for (const [teamId, token] of Object.entries(prev)) {
       if (next[teamId] !== token) {
+        delete rec.game.paired[teamId];
         revoked.push(token);
         this.tokenIndex.delete(token);
       }
@@ -159,13 +189,49 @@ export class GameService {
     return { revoked, added };
   }
 
+  pair(info) {
+    const { record: rec, team } = info;
+    if (!rec.game.paired[team.id]) {
+      this.tokenIndex.delete(rec.teamTokens[team.id]);
+      rec.teamTokens[team.id] = newToken();
+      rec.game.paired[team.id] = true;
+      this.reconcileTokens(rec);
+      this.persist(rec);
+    }
+    return rec.teamTokens[team.id];
+  }
+
+  control(id, hostToken, msg) {
+    const rec = this.assertHost(id, hostToken);
+    const g = rec.game;
+    const online = this.presence(id).connectedTeamIndexes || [];
+    if (msg.type === 'host:replace') {
+      const seat = g.teams.find(t => t.id === msg.teamId);
+      if (!seat || seat.isAI || online.includes(seat.index) || g.status === 'finished')
+        throw new GameError('UNAVAILABLE', 'Only offline human seats can be paired again.');
+      this.tokenIndex.delete(rec.teamTokens[seat.id]);
+      delete rec.teamTokens[seat.id];
+      delete g.paired[seat.id];
+      this.reconcileTokens(rec);
+    } else {
+      if (g.status !== 'playing') throw new GameError('NOT_PLAYING', 'No active turn.');
+      if (msg.type === 'host:skip') {
+        const seat = g.teams[g.turn.activeTeamIndex];
+        if (g.paused || seat.isAI || online.includes(seat.index) || msg.turn !== g.turn.number)
+          throw new GameError('UNAVAILABLE', 'Only the current offline player can be skipped.');
+        advanceTurn(g);
+      } else g.paused = msg.type === 'host:pause';
+    }
+    this.commit(id);
+  }
+
   joinUrls(rec) {
-    const base = rec.baseUrl || this.publicBaseUrl || '';
+    const base = this.publicBaseUrl || rec.baseUrl || '';
     const out = {};
     for (const team of rec.game.teams) {
       if (team.isAI) continue;
       const token = rec.teamTokens[team.id];
-      if (token) out[team.id] = `${base}/mystery/controller.html?join=${encodeURIComponent(token)}`;
+      if (token && !rec.game.paired[team.id]) out[team.id] = `${base}/mystery/controller.html#join=${encodeURIComponent(token)}`;
     }
     return out;
   }
@@ -207,6 +273,7 @@ export class GameService {
       return { ...rec.actionCache.get(cacheKey), duplicate: true };
     }
     const game = rec.game;
+    if (game.paused) throw new GameError('PAUSED', 'The host has paused play.');
     if (!action || typeof action !== 'object') throw new GameError('INVALID_ACTION', 'Unknown action.');
     let result;
     switch (action.kind) {
@@ -250,7 +317,7 @@ export class GameService {
   // AI scheduling
   // -------------------------------------------------------------------------
   aiActive(game) {
-    if (game.status !== 'playing' || !game.turn) return null;
+    if (game.paused || game.status !== 'playing' || !game.turn) return null;
     const team = game.teams[game.turn.activeTeamIndex];
     if (!team || team.eliminated || !team.isAI) return null;
     return team;
@@ -283,7 +350,7 @@ export class GameService {
   }
 
   runAiStep(gameId) {
-    const rec = this.records.get(gameId);
+    const rec = this.getRecord(gameId);
     if (!rec) return;
     const game = rec.game;
     const team = this.aiActive(game);

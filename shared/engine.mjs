@@ -1,4 +1,4 @@
-// Authoritative, pure game engine for The Wrenfield Vanishing.
+// Authoritative, pure game engine for Clue & Seek.
 // The same module runs on the Node server (source of truth) and in tests.
 // No DOM, no network, no clock-dependent rules. Randomness is injected via `rng`
 // (a function returning floats in [0, 1)) so games can be replayed deterministically.

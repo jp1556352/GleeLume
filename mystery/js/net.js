@@ -12,6 +12,8 @@ export function serverBase() {
   const { gameServerUrl } = resolveConfig();
   if (gameServerUrl) return gameServerUrl;
   if (typeof location === 'undefined' || location.protocol === 'file:') return '';
+  // A Pages project path does not provide a same-origin WebSocket.
+  if (location.hostname.endsWith('.github.io')) return '';
   return location.origin;
 }
 
