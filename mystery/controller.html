@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-GB" data-motion="full" data-contrast="normal" data-textsize="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Your controller — The Wrenfield Vanishing</title>
+  <meta name="description" content="Private phone controller for a team playing The Wrenfield Vanishing: your evidence cards, notes, questions and room searches.">
+  <meta name="theme-color" content="#0d1526">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="stylesheet" href="../assets/fonts.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/controller.css">
+  <script src="js/config.js"></script>
+  <script type="module" src="js/controller.js"></script>
+</head>
+<body class="controller">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div id="net-banner" class="net-banner" role="status" aria-live="polite" hidden></div>
+
+  <div id="app">
+    <!-- Persistent identity bar for signed-in team screens (lobby / game / finished) -->
+    <header class="c-top" id="app-top" hidden></header>
+
+    <!-- ============================================================== LOADING -->
+    <section class="cscreen cscreen-center" data-cscreen="loading" aria-labelledby="loading-title">
+      <main class="screen-main center-wrap">
+        <a class="brand" href="../index.html" aria-label="GleeLume home">
+          <span class="brand-mark" id="loading-logo" aria-hidden="true"></span>
+          <span class="brand-word">Glee<span>Lume</span></span>
+        </a>
+        <div class="center-card">
+          <span class="spinner spinner-lg" aria-hidden="true"></span>
+          <h1 id="loading-title">Joining the investigation…</h1>
+          <p id="loading-text" class="muted">Connecting to the game server and checking your team link.</p>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================================================================ ERROR -->
+    <section class="cscreen cscreen-center" data-cscreen="error" aria-labelledby="error-title" hidden>
+      <main class="screen-main center-wrap">
+        <a class="brand" href="../index.html" aria-label="GleeLume home">
+          <span class="brand-mark" id="error-logo" aria-hidden="true"></span>
+          <span class="brand-word">Glee<span>Lume</span></span>
+        </a>
+        <div class="center-card error-card">
+          <span class="error-icon" id="error-icon" aria-hidden="true"></span>
+          <h1 id="error-title">This link isn't active</h1>
+          <p id="error-text"></p>
+          <div id="error-help" class="error-help"></div>
+          <div class="row center-row">
+            <a class="btn btn-primary btn-lg" href="../index.html">Go to GleeLume</a>
+            <button type="button" class="btn btn-outline btn-lg" data-action="retry">Try again</button>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ================================================================ LOBBY -->
+    <section class="cscreen" data-cscreen="lobby" hidden>
+      <main class="screen-main c-main"></main>
+    </section>
+
+    <!-- ================================================================= GAME -->
+    <section class="cscreen" data-cscreen="game" hidden>
+      <main class="screen-main c-main">
+        <h1 id="game-h1" class="sr-only" tabindex="-1">Your investigation</h1>
+        <div class="tabbar" role="tablist" aria-label="Investigation sections">
+          <button type="button" role="tab" id="tab-turn" aria-controls="panel-turn" aria-selected="true" data-tab="turn"><span class="tab-ic" data-tab-icon="turn"></span><span>Turn</span></button>
+          <button type="button" role="tab" id="tab-cards" aria-controls="panel-cards" aria-selected="false" tabindex="-1" data-tab="cards"><span class="tab-ic" data-tab-icon="cards" aria-hidden="true"></span><span>Cards</span><span class="tab-count" id="tab-cards-count"></span></button>
+          <button type="button" role="tab" id="tab-notes" aria-controls="panel-notes" aria-selected="false" tabindex="-1" data-tab="notes"><span class="tab-ic" data-tab-icon="notes"></span><span>Notebook</span></button>
+        </div>
+        <div id="panel-turn" class="tabpanel" role="tabpanel" aria-labelledby="tab-turn" tabindex="0"></div>
+        <div id="panel-cards" class="tabpanel" role="tabpanel" aria-labelledby="tab-cards" tabindex="0" hidden></div>
+        <div id="panel-notes" class="tabpanel" role="tabpanel" aria-labelledby="tab-notes" tabindex="0" hidden></div>
+      </main>
+    </section>
+
+    <!-- ============================================================= FINISHED -->
+    <section class="cscreen" data-cscreen="finished" hidden>
+      <main class="screen-main c-main"></main>
+    </section>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="live-polite" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="live-assertive" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+</body>
+</html>

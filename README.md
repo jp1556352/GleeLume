@@ -1,1 +1,166 @@
 # GleeLume
+
+**Original shared-play games for friends, family and care homes.** One big screen,
+one phone per team, no downloads and no accounts.
+
+This repository contains the GleeLume hub and its first game,
+**The Wrenfield Vanishing — A GleeLume Mystery** (working title; the name, cast and
+rooms are provisional and easy to change — see [Renaming things](#renaming-things)).
+
+## What is in this repository
+
+| Path | What it is |
+| --- | --- |
+| `index.html`, `hub.css`, `hub.js` | The GleeLume hub page (static). |
+| `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
+| `shared/` | Pure ES modules used by both the browser and the server: content (rooms, cast, witnesses, questions), rules engine, knowledge derivation, AI and view builders. No personal or hidden data is ever placed in a view sent to the TV. |
+| `server/` | Authoritative Node.js WebSocket server (`server/src/server.mjs`) that hosts the static site, keeps every game's real state, handles reconnect/resume and saves games to disk. |
+| `tools/` | Development tools: browser end-to-end test (`e2e.mjs`), report builder (`build-report.mjs`), favicon generator. Not needed at runtime. |
+| `docs/` | Rules, deployment guide and the issue log. |
+| `assets/fonts/` | Locally bundled open-licence fonts (Atkinson Hyperlegible, Fraunces) with their OFL licence texts. |
+| `GleeLume-Mystery-Game-Issue-Report.docx` | Word issue report with every issue, test summary, limitations and open decisions. |
+
+## Play locally (full multiplayer)
+
+Requirements: **Node.js 22 or newer** (developed and tested on Node 26) and a modern
+browser. Everything runs on one machine.
+
+```powershell
+cd server
+npm ci            # installs ws (the only runtime dependency)
+npm start         # http://localhost:8080
+```
+
+1. On the TV / shared screen open <http://localhost:8080/> and choose
+   **Play The Wrenfield Vanishing** → **New game**.
+2. In the lobby, each human seat shows a QR code and a link
+   (`http://localhost:8080/mystery/controller.html?join=…`). Scan it with a phone
+   on the same Wi-Fi, or open the link in another browser tab/window to act as that team.
+3. The host presses **Start the investigation**.
+
+To let phones on the same Wi-Fi join when the server runs on a laptop, use the
+laptop's LAN address (the server prints it on startup). For remote players or QR
+codes that work anywhere, put the server behind HTTPS and set `PUBLIC_BASE_URL`
+before sharing the lobby — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+The game runs with **6–24 team seats**. Seats not taken by phones are played by the
+built-in AI investigators, so a single person can start a six-seat game immediately.
+
+## Tests
+
+All tests were run locally on Windows with Node 26 and Microsoft Edge. Logs and
+screenshots are written to `tools/artifacts/` (git-ignored).
+
+| Suite | Command | Last result |
+| --- | --- | --- |
+| Engine unit tests | `node --test --test-reporter=tap server/test/engine.test.mjs` | 24 / 24 passed |
+| Knowledge & notebook reasoning | `node --test --test-reporter=tap server/test/knowledge.test.mjs` | 11 / 11 passed |
+| AI behaviour | `node --test --test-reporter=tap server/test/ai.test.mjs` | 7 / 7 passed |
+| Server / WebSocket integration | `node --test --test-reporter=tap server/test/server.test.mjs` | 7 / 7 passed |
+| Browser end-to-end + accessibility | `cd tools; npm ci; node e2e.mjs` | 159 / 159 checks, 30 axe scans with 0 WCAG A/AA violations, 38 screenshots |
+
+`server` also has `npm test` which runs all four Node suites. The end-to-end test
+drives real Edge browsers through `playwright-core` against a real server on an
+ephemeral port: hub, TV host, three phone controllers (390×844 touch viewports),
+full three-round game to a win, elimination and card redistribution, reconnect and
+TV resume, reload of an eliminated phone, the proven-answer accusation shortcut,
+and axe-core scans (WCAG 2.0/2.1/2.2 A + AA tags) of every major screen. Set
+`EDGE_PATH` if Edge is installed somewhere other than the default Windows location.
+
+## Rules in brief
+
+Full rules: [docs/RULES.md](docs/RULES.md). The short version:
+
+- A cast of residents lives at Wrenfield Hall. 1–4 of them have vanished (see
+  *mysteries* below). Each mystery has a **missing person**, a **hiding room** and a
+  **responsible person** — three different cards kept only on the server.
+- Every other card (missing / responsible / room) is dealt privately to the teams,
+  as evenly as possible (hands differ by at most one card).
+- On your turn you may **ask one witness one question**, **make one rescue
+  accusation**, and **roll the dice and move** to search one room — question and
+  accusation before or after rolling. Each team has **2 lives**; a wrong accusation
+  costs one. Lose both and your team is eliminated and its cards are shared out
+  among the remaining teams.
+- A team that names a true missing person, hiding room and responsible person
+  rescues that case. When every case is solved the game ends; the teams with the
+  most rescues win (ties share the win). If every team is eliminated first, nobody
+  wins and the mystery stays unsolved.
+
+Setup options in the lobby: number of teams (6–24), number of human teams (the
+rest are AI), 1 or 2 dice, one mystery or one per six teams (rounded down for
+incomplete groups of six, minimum one), and whether eliminated teams' cards are
+redistributed.
+
+## Accessibility
+
+The game aims at WCAG 2.2 AA. All text meets AA contrast in the default and
+high-contrast themes; colour is never the only signal (icons, labels and shapes
+always accompany it); tabs, dialogs and wizards support the keyboard with visible
+focus and managed focus traps; there is a reduced-motion setting; text size can be
+enlarged on the TV; live regions announce turn changes and results; the phone
+controller uses large touch targets and a single-column layout. Every major screen
+is scanned with axe-core in the end-to-end test.
+
+## Architecture and privacy
+
+- The Node server is authoritative. Phones send **intents** (`roll`, `move`,
+  `question`, `rescue`) over a WebSocket at `/ws`; the server validates them against
+  the real game state, updates it, saves it to disk and broadcasts role-specific
+  views.
+- **Hidden information never leaves the server.** The TV view contains only public
+  information (positions, public turn state, public announcements, solved cases).
+  Each phone receives only its own hand, notebook, observations and notifications.
+  The host token and other teams' join tokens are never sent to a phone.
+- **Tokens.** Host and team tokens are 24 random bytes (base64url). Opening a
+  controller link with a team token exchanges it for a seat-bound connection;
+  the token is removed from the address bar and kept in `localStorage` for
+  reconnect. Reducing the number of human seats revokes that seat's token and
+  closes any controller using it (`SEAT_CHANGED`).
+- **Reconnect and resume.** Refreshing a phone rejoins the same seat and hand.
+  The TV remembers recent `{gameId, hostToken}` entries locally and offers
+  **Continue** after a reload. Games are saved after every action in
+  `server/data/games/<gameId>.json` (atomic writes, git-ignored).
+- **Duplicate protection.** Each team action carries a request id; a repeated id
+  returns the original result instead of acting twice (the recent action log is
+  saved with the game).
+- **Limits.** WebSocket payloads over 16 KB are rejected (close code 1009) and each
+  socket is limited to 100 messages per 5 seconds. Static file serving uses an
+  allow-list; server source, data, tools and `.git` are never served.
+- **AI.** AI investigators are pure rule-based: they reason only from knowledge
+  derived from their own legitimately held cards, observations and answers, and act
+  through the same intents as human teams. The server paces their turns with a
+  short timer.
+
+## Renaming things
+
+The game title, hall, rooms, cast, witnesses and investigators are data, not code:
+
+- `shared/content.mjs` — `GAME` (title, subtitle, house name), `ROOMS` (10 rooms),
+  `CAST` (24 residents), `WITNESSES` (3 staff), `QUESTIONS` (5), `INVESTIGATORS`
+  (24 AI personas).
+- `mystery/index.html`, `index.html`, `hub.css`, `mystery/js/rules.js` — a few
+  places where the title/tagline is written directly in static markup and rules
+  copy. Search for `Wrenfield`.
+
+## Known limitations and open items
+
+See [docs/ISSUES.md](docs/ISSUES.md) and the Word report. In short:
+
+- **No public backend is deployed yet.** A GitHub Pages site can host the hub and
+  the game's pages, but the authoritative WebSocket server needs a Node host with
+  persistent disk and owner credentials. Until one is provided, multiplayer only
+  runs on a local/self-hosted server (or a static Pages front end pointed at a Node
+  server via `mystery/js/config.js`).
+- A controller link is also the team's seat: anyone who opens the same link controls
+  the same team, so treat invite links like a house key. AI seats cannot be turned
+  into phone seats mid-game; choose human seats in the lobby first.
+- The UI is English-only (en-GB); scores are not persisted to a long-term
+  leaderboard.
+
+## Licence and credits
+
+Original game design, rules, text and code in this repository were written for
+GleeLume. Artwork is drawn in code (CSS/SVG); no third-party game assets are used.
+Bundled fonts: **Atkinson Hyperlegible** and **Fraunces** under the SIL Open Font
+License (licence files in `assets/fonts/`). QR code generation uses the vendored
+MIT-licensed `qrcode-generator` (`mystery/vendor/`).

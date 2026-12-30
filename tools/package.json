@@ -1,0 +1,17 @@
+{
+  "name": "wrenfield-tools",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Development tools: browser end-to-end tests, accessibility checks and report builder",
+  "scripts": {
+    "e2e": "node e2e.mjs",
+    "report": "node build-report.mjs"
+  },
+  "dependencies": {
+    "axe-core": "^4.14.1",
+    "docx": "^9.22.0",
+    "playwright-core": "^1.66.1",
+    "qrcode-generator": "^2.0.4"
+  }
+}

@@ -1,0 +1,35 @@
+/* GleeLume bundled fonts — locally hosted for privacy, speed and offline use.
+   Fraunces (display) and Atkinson Hyperlegible (UI/body), both SIL Open Font License 1.1.
+   Licence texts: assets/fonts/OFL-Fraunces.txt and assets/fonts/OFL-AtkinsonHyperlegible.txt */
+
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('fonts/fraunces-latin-var.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/atkinson-regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('fonts/atkinson-bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/atkinson-italic.woff2') format('woff2');
+}

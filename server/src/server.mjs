@@ -1,0 +1,448 @@
+// GleeLume — Wrenfield mystery game server.
+// Serves the static site (hub + game + controller) and provides the authoritative
+// real-time WebSocket backend used by the shared TV display and mobile controllers.
+
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { GameService } from './game-service.mjs';
+import { buildHostView, buildTeamView } from '../../shared/views.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_ROOT = path.resolve(__dirname, '..', '..');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+// Only these top-level paths are ever served as static files.
+// Everything else (server source, saved data, tools, git metadata) stays private.
+const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'favicon.ico']);
+
+function getLanIp() {
+  const nets = os.networkInterfaces();
+  for (const list of Object.values(nets)) {
+    for (const ni of list || []) {
+      if (ni.family === 'IPv4' && !ni.internal) return ni.address;
+    }
+  }
+  return null;
+}
+
+function securityHeaders(res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+}
+
+function sendJson(ws, obj) {
+  if (ws.readyState === 1) {
+    try { ws.send(JSON.stringify(obj)); } catch { /* socket closed */ }
+  }
+}
+
+export function createApp(options = {}) {
+  const rootDir = options.rootDir || DEFAULT_ROOT;
+  const dataDir = options.dataDir || process.env.DATA_DIR || path.join(rootDir, 'server', 'data');
+  const aiStepMs = options.aiStepMs ?? Number(process.env.AI_STEP_MS || 1200);
+  const service = new GameService({
+    dataDir,
+    publicBaseUrl: options.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? '',
+    aiStepMs: Number.isFinite(aiStepMs) ? aiStepMs : 1200,
+    rng: options.rng,
+    now: options.now,
+  });
+
+  const hostSockets = new Map(); // gameId -> Set<ws>
+  const teamSockets = new Map(); // gameId -> Map<teamIndex, Set<ws>>
+
+  function presence(gameId) {
+    const connected = new Set();
+    const map = teamSockets.get(gameId);
+    if (map) {
+      for (const [idx, set] of map) if (set.size > 0) connected.add(idx);
+    }
+    return {
+      connectedTeamIndexes: [...connected].sort((a, b) => a - b),
+      hostConnected: (hostSockets.get(gameId)?.size || 0) > 0,
+      aiThinking: false,
+    };
+  }
+
+  function hostViewFor(rec) {
+    const pres = presence(rec.game.id);
+    const team = service.aiActive(rec.game);
+    pres.aiThinking = Boolean(team);
+    const view = buildHostView(rec.game, pres, service.joinUrls(rec));
+    view.rev = rec.rev;
+    return view;
+  }
+
+  function teamViewFor(rec, teamIndex) {
+    const pres = presence(rec.game.id);
+    pres.aiThinking = Boolean(service.aiActive(rec.game));
+    const view = buildTeamView(rec.game, teamIndex, pres);
+    view.rev = rec.rev;
+    return view;
+  }
+
+  function broadcast(gameId) {
+    const rec = service.records.get(gameId);
+    if (!rec) return;
+    const hosts = hostSockets.get(gameId);
+    if (hosts && hosts.size > 0) {
+      const payload = JSON.stringify({ type: 'host:update', view: hostViewFor(rec) });
+      for (const ws of hosts) if (ws.readyState === 1) ws.send(payload);
+    }
+    const map = teamSockets.get(gameId);
+    if (map) {
+      for (const [teamIndex, set] of map) {
+        if (set.size === 0) continue;
+        if (teamIndex >= rec.game.teams.length) continue;
+        const payload = JSON.stringify({ type: 'team:update', view: teamViewFor(rec, teamIndex) });
+        for (const ws of set) if (ws.readyState === 1) ws.send(payload);
+      }
+    }
+  }
+
+  service.setHooks({
+    presence,
+    broadcast,
+    onTokensRevoked(revoked) {
+      for (const client of wss.clients) {
+        if (client.meta && client.meta.role === 'team' && revoked.includes(client.meta.token)) {
+          sendJson(client, {
+            type: 'error', reqId: null, code: 'SEAT_CHANGED',
+            message: 'The host changed this seat. This controller link is no longer active.',
+          });
+          client.close(4003, 'seat changed');
+        }
+      }
+    },
+  });
+
+  // -------------------------------------------------------------------------
+  // HTTP (static + health)
+  // -------------------------------------------------------------------------
+  const CSP = [
+    "default-src 'self'",
+    "img-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self'",
+    "connect-src 'self' ws: wss:",
+    "font-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+
+  const httpServer = http.createServer((req, res) => {
+    securityHeaders(res);
+    let pathname;
+    try {
+      const u = new URL(req.url, 'http://localhost');
+      pathname = decodeURIComponent(u.pathname);
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad request');
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8', Allow: 'GET, HEAD' });
+      res.end('Method not allowed');
+      return;
+    }
+    if (pathname === '/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: true, service: 'gleelume-wrenfield', games: service.records.size, time: new Date().toISOString() }));
+      return;
+    }
+    let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+    let filePath = path.resolve(rootDir, rel);
+    // Resolve directories to index.html (e.g. /mystery/ -> /mystery/index.html)
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+      rel = path.posix.join(rel.split(path.sep).join('/'), 'index.html');
+      filePath = path.resolve(rootDir, rel);
+    }
+    const firstSegment = rel.split('/')[0];
+    const withinRoot = filePath === rootDir || filePath.startsWith(rootDir + path.sep);
+    const containsDotSegment = rel.split('/').some((seg) => seg.startsWith('.'));
+    if (!withinRoot || containsDotSegment || !STATIC_ALLOW.has(firstSegment)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Not found</title><p>Sorry, that page could not be found. <a href="/">Return to GleeLume</a>.</p>');
+      return;
+    }
+    fs.stat(filePath, (err, stat) => {
+      if (err || !stat.isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<!doctype html><meta charset="utf-8"><title>Not found</title><p>Sorry, that page could not be found. <a href="/">Return to GleeLume</a>.</p>');
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const type = MIME[ext] || 'application/octet-stream';
+      const headers = { 'Content-Type': type, 'Content-Length': stat.size };
+      if (ext === '.woff2') headers['Cache-Control'] = 'public, max-age=86400';
+      else headers['Cache-Control'] = 'no-cache';
+      if (ext === '.html') headers['Content-Security-Policy'] = CSP;
+      res.writeHead(200, headers);
+      if (req.method === 'HEAD') { res.end(); return; }
+      fs.createReadStream(filePath).on('error', () => { res.destroy(); }).pipe(res);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // WebSocket
+  // -------------------------------------------------------------------------
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws', maxPayload: 16 * 1024 });
+
+  function sendError(ws, reqId, code, message) {
+    sendJson(ws, { type: 'error', reqId: reqId ?? null, code, message });
+  }
+
+  function detach(ws) {
+    const meta = ws.meta;
+    if (!meta || !meta.role) return null;
+    const prev = { gameId: meta.gameId, teamIndex: meta.teamIndex, role: meta.role };
+    if (meta.role === 'host') {
+      const set = hostSockets.get(meta.gameId);
+      if (set) set.delete(ws);
+    } else if (meta.role === 'team') {
+      const set = teamSockets.get(meta.gameId)?.get(meta.teamIndex);
+      if (set) set.delete(ws);
+    }
+    meta.role = null;
+    meta.gameId = null;
+    meta.teamIndex = null;
+    meta.token = null;
+    meta.hostToken = null;
+    return prev;
+  }
+
+  function attachHost(ws, rec, hostToken) {
+    const gameId = rec.game.id;
+    detach(ws);
+    if (!hostSockets.has(gameId)) hostSockets.set(gameId, new Set());
+    hostSockets.get(gameId).add(ws);
+    ws.meta.role = 'host';
+    ws.meta.gameId = gameId;
+    ws.meta.hostToken = hostToken;
+  }
+
+  function attachTeam(ws, gameId, teamIndex, token) {
+    detach(ws);
+    if (!teamSockets.has(gameId)) teamSockets.set(gameId, new Map());
+    const map = teamSockets.get(gameId);
+    if (!map.has(teamIndex)) map.set(teamIndex, new Set());
+    map.get(teamIndex).add(ws);
+    ws.meta.role = 'team';
+    ws.meta.gameId = gameId;
+    ws.meta.teamIndex = teamIndex;
+    ws.meta.token = token;
+  }
+
+  function baseUrlFor(ws) {
+    if (service.publicBaseUrl) return service.publicBaseUrl;
+    const req = ws.meta.req;
+    const hostHeader = (req && req.headers && req.headers.host) || 'localhost';
+    let hostname = hostHeader;
+    let port = '';
+    const m = hostHeader.match(/^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/);
+    if (m) { hostname = m[1].replace(/^\[|\]$/g, ''); port = m[2] || ''; }
+    const localPort = req && req.socket && req.socket.localPort ? String(req.socket.localPort) : port;
+    if (['localhost', '127.0.0.1', '::1'].includes(hostname)) {
+      const lan = getLanIp();
+      if (lan) return `http://${lan}:${localPort || port}`;
+    }
+    const headerProto = req && req.headers ? String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() : '';
+    const proto = headerProto || ((req && req.socket && req.socket.encrypted) ? 'https' : 'http');
+    const hostPart = port ? `${hostname}:${port}` : hostname;
+    return `${proto}://${hostPart}`;
+  }
+
+  function rateOk(ws) {
+    const now = Date.now();
+    if (!ws.meta.rateWindow || now - ws.meta.rateWindow > 5000) {
+      ws.meta.rateWindow = now;
+      ws.meta.rateCount = 0;
+    }
+    ws.meta.rateCount += 1;
+    return ws.meta.rateCount <= 100;
+  }
+
+  wss.on('connection', (ws, req) => {
+    ws.meta = { req, role: null, gameId: null, teamIndex: null, token: null, hostToken: null, alive: true };
+    ws.on('pong', () => { ws.meta.alive = true; });
+    ws.on('error', () => {});
+    ws.on('close', () => {
+      const prev = detach(ws);
+      if (prev && prev.gameId) broadcast(prev.gameId);
+    });
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) { sendError(ws, null, 'BAD_MESSAGE', 'Messages must be text.'); return; }
+      if (!rateOk(ws)) { sendError(ws, null, 'RATE_LIMITED', 'Too many requests. Please wait a moment.'); return; }
+      let msg;
+      try {
+        msg = JSON.parse(data.toString('utf8'));
+      } catch {
+        sendError(ws, null, 'BAD_JSON', 'Message was not valid JSON.');
+        return;
+      }
+      if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') {
+        sendError(ws, null, 'BAD_MESSAGE', 'Message type missing.');
+        return;
+      }
+      const reqId = typeof msg.reqId === 'string' || typeof msg.reqId === 'number' ? msg.reqId : null;
+      try {
+        handleMessage(ws, msg, reqId);
+      } catch (err) {
+        if (err instanceof Error && err.name === 'GameError') {
+          sendError(ws, reqId, err.code || 'GAME_ERROR', err.message);
+        } else if (err && err.code && typeof err.message === 'string' && err.name === 'GameError') {
+          sendError(ws, reqId, err.code, err.message);
+        } else {
+          console.error('[ws] Unexpected handler error:', err && err.message ? err.message : err);
+          sendError(ws, reqId, 'SERVER_ERROR', 'Something went wrong. Please try again.');
+        }
+      }
+    });
+  });
+
+  function handleMessage(ws, msg, reqId) {
+    switch (msg.type) {
+      case 'ping':
+        sendJson(ws, { type: 'pong', reqId });
+        return;
+
+      case 'host:create': {
+        const rec = service.createGame(msg.config && typeof msg.config === 'object' ? msg.config : {}, { baseUrl: baseUrlFor(ws) });
+        attachHost(ws, rec, rec.hostToken);
+        sendJson(ws, {
+          type: 'host:created', reqId, gameId: rec.game.id, hostToken: rec.hostToken, view: hostViewFor(rec),
+        });
+        broadcast(rec.game.id);
+        return;
+      }
+
+      case 'host:resume': {
+        const rec = service.assertHost(msg.gameId, msg.hostToken);
+        attachHost(ws, rec, msg.hostToken);
+        sendJson(ws, { type: 'host:resumed', reqId, gameId: rec.game.id, view: hostViewFor(rec) });
+        broadcast(rec.game.id);
+        return;
+      }
+
+      case 'host:updateLobby': {
+        if (ws.meta.role !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Only the host can change the lobby.');
+        const rec = service.hostUpdateLobby(ws.meta.gameId, ws.meta.hostToken, msg.patch || {});
+        sendJson(ws, { type: 'ack', reqId, ok: true, view: hostViewFor(rec) });
+        return;
+      }
+
+      case 'host:start': {
+        if (ws.meta.role !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Only the host can start the game.');
+        const rec = service.hostStart(ws.meta.gameId, ws.meta.hostToken);
+        sendJson(ws, { type: 'ack', reqId, ok: true, view: hostViewFor(rec) });
+        return;
+      }
+
+      case 'team:hello': {
+        const info = service.tokenInfo(msg.token);
+        if (!info) {
+          sendError(ws, reqId, 'INVALID_TOKEN', 'This controller link is not valid or has expired. Please ask the host to show the QR code again.');
+          ws.close(4001, 'invalid token');
+          return;
+        }
+        attachTeam(ws, info.record.game.id, info.teamIndex, msg.token);
+        sendJson(ws, { type: 'team:welcome', reqId, gameId: info.record.game.id, view: teamViewFor(info.record, info.teamIndex) });
+        broadcast(info.record.game.id);
+        return;
+      }
+
+      case 'team:action': {
+        if (ws.meta.role !== 'team') return sendError(ws, reqId, 'NOT_AUTHENTICATED', 'Join with your team QR code first.');
+        const result = service.applyTeamAction(ws.meta.token, msg.action, reqId);
+        sendJson(ws, { type: 'ack', reqId, ok: true, result });
+        return;
+      }
+
+      default:
+        sendError(ws, reqId, 'UNKNOWN_TYPE', 'Unknown request type.');
+    }
+  }
+
+  // Heartbeat: drop half-open sockets so connection indicators stay accurate.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.meta && ws.meta.alive === false) { ws.terminate(); continue; }
+      if (ws.meta) ws.meta.alive = false;
+      try { ws.ping(); } catch { /* ignore */ }
+    }
+  }, 25000);
+  heartbeat.unref?.();
+
+  service.load();
+
+  function listen(port = 8080, host = '0.0.0.0') {
+    return new Promise((resolve, reject) => {
+      httpServer.once('error', reject);
+      httpServer.listen(port, host, () => {
+        const addr = httpServer.address();
+        resolve({ port: addr.port, host: addr.address });
+      });
+    });
+  }
+
+  function close() {
+    return new Promise((resolve) => {
+      clearInterval(heartbeat);
+      service.stop();
+      for (const ws of wss.clients) { try { ws.terminate(); } catch { /* ignore */ } }
+      wss.close(() => {
+        httpServer.close(() => resolve());
+      });
+    });
+  }
+
+  return { service, httpServer, wss, listen, close, presence, broadcast };
+}
+
+// ---------------------------------------------------------------------------
+// Entry point
+// ---------------------------------------------------------------------------
+const isMain = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+if (isMain) {
+  const port = Number(process.env.PORT || 8080);
+  const host = process.env.HOST || '0.0.0.0';
+  const app = createApp();
+  app.listen(port, host).then((addr) => {
+    const lan = getLanIp();
+    console.log(`GleeLume Wrenfield server listening on http://localhost:${addr.port}`);
+    if (lan) console.log(`On your care-home Wi-Fi, open http://${lan}:${addr.port}/`);
+    if (!process.env.PUBLIC_BASE_URL) {
+      console.log('Tip: set PUBLIC_BASE_URL to your public https address before sharing QR codes with remote devices.');
+    }
+  }).catch((err) => {
+    console.error('Failed to start server:', err.message);
+    process.exit(1);
+  });
+  const shutdown = () => { app.close().then(() => process.exit(0)); setTimeout(() => process.exit(0), 1500).unref(); };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}

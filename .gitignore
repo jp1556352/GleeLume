@@ -1,0 +1,13 @@
+# Dependencies (installed locally with npm, not committed)
+node_modules/
+server/node_modules/
+tools/node_modules/
+
+# Runtime data (server-side saves live here on the host, never in git)
+server/data/
+*.log
+.DS_Store
+Thumbs.db
+
+# Local test output
+tools/artifacts/
