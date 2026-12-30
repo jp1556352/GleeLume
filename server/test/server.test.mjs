@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
 import { createApp } from '../src/server.mjs';
+import { SupabaseStore } from '../src/store.mjs';
 
 // ---------------------------------------------------------------------------
 // Test client
@@ -114,6 +115,7 @@ async function startApp(opts = {}) {
   const dataDir = opts.dataDir || makeDataDir();
   const app = createApp({
     dataDir,
+    store: opts.store,
     publicBaseUrl: opts.publicBaseUrl ?? 'https://hall.example',
     aiStepMs: opts.aiStepMs ?? 2,
   });
@@ -920,52 +922,106 @@ test('write failures roll back pairing, action, deduplication and revision', asy
   const { app } = await startApp();
   t.after(() => app.close());
   const svc = app.service;
-  const r = svc.createGame({ humanCount: 1 });
+  const r = await svc.createGame({ humanCount: 1 });
   const invite = r.teamTokens.t0;
   const save = svc.store.save.bind(svc.store);
   svc.store.save = () => { throw new Error('disk full'); };
-  assert.throws(() => svc.pair(svc.tokenInfo(invite)), { code: 'SAVE_FAILED' });
+  await assert.rejects(() => svc.pair(svc.tokenInfo(invite)), { code: 'SAVE_FAILED' });
   svc.store.save = save;
-  const session = svc.pair(svc.tokenInfo(invite));
-  svc.hostStart(r.game.id, r.hostToken);
+  const session = await svc.pair(svc.tokenInfo(invite));
+  await svc.hostStart(r.game.id, r.hostToken);
   const before = structuredClone(r);
   const roll = () => svc.applyTeamAction(session, { kind: 'roll' }, 'retry');
   svc.store.save = () => { throw new Error('disk full'); };
-  assert.throws(roll, { code: 'SAVE_FAILED' });
+  await assert.rejects(roll, { code: 'SAVE_FAILED' });
   assert.deepEqual(r, before);
   svc.store.save = save;
-  assert.ok(!roll().duplicate);
-  assert.ok(roll().duplicate);
+  assert.ok(!(await roll()).duplicate);
+  assert.ok((await roll()).duplicate);
 });
 
 test('paused AI survives recovery, bad files are isolated and expired sessions stay retired', async t => {
   let clock = 100;
   const dataDir = makeDataDir();
-  const boot = () => {
+  const boot = async () => {
     const app = createApp({ dataDir, now: () => clock, sessionMs: 1000 });
     t.after(() => app.close());
+    await app.service.load();
     return app.service;
   };
-  const svc = boot();
-  const r = svc.createGame({ humanCount: 1 });
+  const svc = await boot();
+  const r = await svc.createGame({ humanCount: 1 });
   const id = r.game.id;
-  svc.hostStart(id, r.hostToken);
-  svc.control(id, r.hostToken, { type: 'host:skip', turn: r.game.turn.number });
-  svc.control(id, r.hostToken, { type: 'host:pause' });
+  await svc.hostStart(id, r.hostToken);
+  await svc.control(id, r.hostToken, { type: 'host:skip', turn: r.game.turn.number });
+  await svc.control(id, r.hostToken, { type: 'host:pause' });
   svc.stop();
   fs.writeFileSync(svc.store.fileFor('broken'), JSON.stringify({ game: { id: 'broken' }, hostToken: '' }));
-  const loaded = boot();
+  const loaded = await boot();
   assert.equal(loaded.records.size, 1);
   const saved = loaded.getRecord(id);
   assert.ok(saved.game.paused);
-  loaded.runAiStep(id);
+  await loaded.runAiStep(id);
   assert.equal(saved.rev, r.rev);
-  loaded.control(id, r.hostToken, { type: 'host:unpause' });
+  await loaded.control(id, r.hostToken, { type: 'host:unpause' });
   assert.ok(loaded.aiTimers.has(id));
   clock += 1000;
   assert.equal(loaded.tokenInfo(r.teamTokens.t0), null);
   assert.throws(() => loaded.assertHost(id, r.hostToken), { code: 'INVALID_HOST_TOKEN' });
   assert.equal(loaded.aiTimers.size, 0);
   assert.ok(fs.existsSync(svc.store.fileFor(id)));
-  assert.equal(boot().records.size, 0);
+  assert.equal((await boot()).records.size, 0);
+});
+
+
+test('durable REST store: persisted game and paired team recover after server restart; failed write fails closed', async () => {
+  const rows = new Map([['_storage_probe', {game_id: '_storage_probe', payload: {storage_ready: true}}]]);
+  let failing = false;
+  const fakeFetch = async (url, opts) => {
+    assert.equal(opts.headers['x-gleelume-storage-token'], 'b'.repeat(64));
+    if (opts.method === 'POST') {
+      if (failing) return new Response(null, {status: 503});
+      const row = JSON.parse(opts.body);
+      rows.set(row.game_id, JSON.parse(JSON.stringify(row)));
+      return new Response(null, {status: 201});
+    }
+    return Response.json([...rows.values()]);
+  };
+  const newStore = () => new SupabaseStore({url:'https://example.test', key:'public-test', token:'b'.repeat(64), fetchImpl:fakeFetch});
+  const s = await startApp({store:newStore()});
+  let host, team, gameId, hostToken, session, cards;
+  try {
+    host = await Client.open(s.wsUrl);
+    const created = await host.request({type:'host:create', config:{teamCount:6,humanCount:1}});
+    assert.equal(created.type,'host:created');
+    ({gameId,hostToken} = created);
+    team = await Client.open(s.wsUrl);
+    session = (await team.request({type:'team:hello',token:new URL(created.view.joinUrls.t0).hash.slice(6)})).session;
+    assert.ok((await host.request({type:'host:start'})).ok);
+    cards = (await team.next(m => m.type === 'team:update' && m.view.status === 'playing')).view.you.cards;
+    assert.ok(cards.length);
+    assert.equal(rows.get(gameId).payload.game.status,'playing');
+    assert.equal((await (await fetch(s.base+'/health')).json()).storage,'durable');
+  } finally {
+    host?.close(); team?.close(); await s.app.close();
+  }
+  const replacement = await startApp({store:newStore()});
+  try {
+    host = await Client.open(replacement.wsUrl);
+    assert.equal((await host.request({type:'host:resume',gameId,hostToken})).type,'host:resumed');
+    team = await Client.open(replacement.wsUrl);
+    const welcome = await team.request({type:'team:hello',token:session});
+    assert.deepEqual(welcome.view.you.cards,cards);
+    failing = true;
+    const before = structuredClone(replacement.app.service.getRecord(gameId));
+    const action = await team.request({type:'team:action',action:{kind:'roll'}});
+    assert.equal(action.code,'SAVE_FAILED');
+    assert.deepEqual(replacement.app.service.getRecord(gameId),before);
+    assert.equal((await fetch(replacement.base+'/health')).status,503);
+  } finally { host?.close(); team?.close(); await replacement.app.close(); }
+});
+
+test('durable REST store rejects missing access probe', async () => {
+  const denied = new SupabaseStore({url:'https://example.test',key:'public-test',token:'b'.repeat(64),fetchImpl:async()=>Response.json([])});
+  await assert.rejects(denied.loadAll(), /access not verified/);
 });
