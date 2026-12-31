@@ -12,7 +12,7 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | Path | What it is |
 | --- | --- |
 | `index.html`, `hub.css`, `hub.js` | The GleeLume hub page (static). |
-| `/Clue_and_Seek` and `/Rise_and_Roll` | Short extensionless game URLs used by the public hub. |
+| `/clue-and-seek/` and `/Rise_and_Roll` | Public game URLs used by the hub. |
 | `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
 | `rise-roll/` | Rise & Roll communal board, setup and one shared phone motion controller. |
 | `shared/` | Pure ES modules used by both the browser and the server: content (rooms, cast, witnesses, questions), rules engine, knowledge derivation, AI and view builders. No personal or hidden data is ever placed in a view sent to the TV. |

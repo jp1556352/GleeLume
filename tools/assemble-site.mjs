@@ -15,7 +15,6 @@ const OUT = path.join(ROOT, '_site');
 const FILES = ['index.html', 'hub.css', 'hub.js', 'favicon.ico'];
 const DIRS = ['assets', 'mystery', 'shared', 'rise-roll'];
 const PAGE_ALIASES = [
-  ['Clue_and_Seek', 'mystery/index.html', './mystery/'],
   ['Rise_and_Roll', 'rise-roll/index.html', './rise-roll/'],
 ];
 
@@ -32,9 +31,9 @@ for (const d of DIRS) {
   });
 }
 
-// Project Pages serves folders with a trailing slash. These extensionless
-// landing files keep the public game URLs exactly /Clue_and_Seek and
-// /Rise_and_Roll while using each game's normal asset paths.
+// Project Pages serves folders with a trailing slash. This extensionless
+// landing file keeps the public Rise & Roll URL exactly /Rise_and_Roll while
+// using the game's normal asset paths.
 for (const [alias, source, baseHref] of PAGE_ALIASES) {
   const html = fs.readFileSync(path.join(ROOT, source), 'utf8');
   fs.writeFileSync(path.join(OUT, alias), html.replace(/<head>/i, `<head>\n  <base href="${baseHref}">`));
@@ -49,6 +48,30 @@ if (process.env.GAME_SERVER_URL) {
     `window.GLEELUME_CONFIG = ${JSON.stringify({ gameServerUrl: url.origin })};\n`);
 }
 
+// Publish the branded URL without moving the shared source files. Copy after
+// the optional backend-origin override so both asset trees stay consistent.
+fs.cpSync(path.join(OUT, 'mystery'), path.join(OUT, 'clue-and-seek'), { recursive: true });
+
+// Keep previously distributed links and scanned QR codes working on static Pages.
+// The join token is a URL fragment, so it must be copied in the browser.
+for (const [file, target] of [
+  ['index.html', '../clue-and-seek/'],
+  ['controller.html', '../clue-and-seek/controller.html'],
+]) {
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clue &amp; Seek — new address</title>
+<script>
+  const target = new URL(${JSON.stringify(target)}, window.location.href);
+  target.search = window.location.search;
+  target.hash = window.location.hash;
+  window.location.replace(target.href);
+</script>
+</head><body><main><h1>Clue &amp; Seek has moved</h1><p><a href="${target}">Continue to Clue &amp; Seek</a>.</p></main></body></html>
+`;
+  fs.writeFileSync(path.join(OUT, 'mystery', file), html);
+}
+
 // Fail the build loudly if the essential entry points are missing.
 const required = [
   'index.html',
@@ -58,11 +81,15 @@ const required = [
   'mystery/index.html',
   'rise-roll/index.html',
   'rise-roll/controller.html',
-  'Clue_and_Seek',
   'Rise_and_Roll',
   'mystery/controller.html',
   'mystery/js/controller.js',
   'mystery/js/play.js',
+  'clue-and-seek/index.html',
+  'clue-and-seek/controller.html',
+  'clue-and-seek/js/config.js',
+  'clue-and-seek/js/controller.js',
+  'clue-and-seek/js/play.js',
   'shared/engine.mjs',
   'assets/fonts.css',
 ];

@@ -38,7 +38,6 @@ const MIME = {
 // Everything else (server source, saved data, tools, git metadata) stays private.
 const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'rise-roll', 'favicon.ico']);
 const PAGE_ALIASES = new Map([
-  ['/Clue_and_Seek', ['mystery/index.html', './mystery/']],
   ['/Rise_and_Roll', ['rise-roll/index.html', './rise-roll/']],
 ]);
 
@@ -179,10 +178,11 @@ export function createApp(options = {}) {
 
   const httpServer = http.createServer((req, res) => {
     securityHeaders(res);
-    let pathname;
+    let pathname, search;
     try {
       const u = new URL(req.url, 'http://localhost');
       pathname = decodeURIComponent(u.pathname);
+      search = u.search;
     } catch {
       res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Bad request');
@@ -199,6 +199,21 @@ export function createApp(options = {}) {
       res.end(JSON.stringify({ ok: healthy, storage: store ? 'durable' : 'local', service: 'gleelume-wrenfield', games: service.records.size, time: new Date().toISOString() }));
       return;
     }
+    // Keep legacy mystery entry points working while exposing the branded
+    // Clue & Seek address. Rise & Roll's exact extensionless entry is served
+    // below from its normal source file.
+    let destination;
+    if (pathname === '/mystery' || pathname === '/mystery/' || pathname === '/mystery/index.html' || pathname === '/clue-and-seek') {
+      destination = '/clue-and-seek/';
+    } else if (pathname === '/mystery/controller.html') {
+      destination = '/clue-and-seek/controller.html';
+    }
+    if (destination) {
+      res.writeHead(302, { Location: destination + search, 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    if (pathname.startsWith('/clue-and-seek/')) pathname = '/mystery/' + pathname.slice('/clue-and-seek/'.length);
     const pageAlias = PAGE_ALIASES.get(pathname);
     if (pageAlias) {
       const [source, baseHref] = pageAlias;

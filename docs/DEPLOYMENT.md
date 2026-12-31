@@ -32,7 +32,7 @@ The project has two parts with different hosting needs:
 
 | Part | Files | Hosting need |
 | --- | --- | --- |
-| Static front end (hub, TV host app, phone controllers) | `index.html`, `hub.css`, `hub.js`, `Clue_and_Seek`, `Rise_and_Roll`, `assets/`, `favicon.ico`, `mystery/`, `rise-roll/`, `shared/` | Any static host, including GitHub Pages. |
+| Static front end (hub, TV host app, phone controllers) | `index.html`, `hub.css`, `hub.js`, `clue-and-seek/`, `Rise_and_Roll`, `assets/`, `favicon.ico`, `mystery/`, `rise-roll/`, `shared/` | Any static host, including GitHub Pages. |
 | Authoritative game server | `server/` (+ `shared/` and the static files it also serves) | **Node.js 22+ (tested on 26), WebSocket support, a public HTTPS URL and persistent disk.** |
 
 **A static host alone cannot run a game.** The TV and phones need the WebSocket
@@ -179,10 +179,10 @@ copy must be told where it is.
    `node --test tools/pages.test.mjs`.
 4. The hub is then at `https://<owner>.github.io/GleeLume/` and the game at
    `https://<owner>.github.io/GleeLume/Rise_and_Roll`. Clue & Seek is at
-   `https://<owner>.github.io/GleeLume/Clue_and_Seek`. The extensionless Pages
-   entry files set a base URL so each game's existing assets still load. Because
-   game assets remain in their original folders, paths still work under both the
-   domain root and the `/GleeLume/` project sub-path.
+   `https://<owner>.github.io/GleeLume/clue-and-seek/`. Rise & Roll has an
+   extensionless Pages entry file that points at the existing game assets.
+   Because game assets remain in their original folders, paths still work under
+   both the domain root and the `/GleeLume/` project sub-path.
 
 Notes:
 
