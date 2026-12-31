@@ -33,6 +33,20 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install test dependencies
+        run: npm ci --prefix tools
+
+      - name: Verify Slide & Solve rules and Pages routes
+        run: node --test tools/slide-and-solve.test.mjs tools/pages.test.mjs
+
+      - name: Verify Slide & Solve on Chromium
+        run: BROWSER_PATH="$(command -v google-chrome || command -v chromium)" node tools/slide-and-solve.e2e.mjs
+
       - name: Assemble publish folder
         env:
           GAME_SERVER_URL: ${{ vars.GAME_SERVER_URL }}

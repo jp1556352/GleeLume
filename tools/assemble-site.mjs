@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, '_site');
 
 const FILES = ['index.html', 'hub.css', 'hub.js', 'favicon.ico'];
-const DIRS = ['assets', 'mystery', 'shared', 'rise-roll'];
+const DIRS = ['assets', 'mystery', 'shared', 'rise-roll', 'slide-and-solve'];
 const PAGE_ALIASES = [
   ['Rise_and_Roll', 'rise-roll/index.html', '../rise-roll/'],
 ];
@@ -82,6 +82,11 @@ const required = [
   'favicon.ico',
   'mystery/index.html',
   'rise-roll/index.html',
+  'slide-and-solve/index.html',
+  'slide-and-solve/engine.mjs',
+  'slide-and-solve/game.mjs',
+  'slide-and-solve/style.css',
+  'slide-and-solve/images/games.webp',
   'rise-roll/controller.html',
   'Rise_and_Roll/index.html',
   'mystery/controller.html',

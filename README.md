@@ -176,3 +176,9 @@ GleeLume. Artwork is drawn in code (CSS/SVG); no third-party game assets are use
 Bundled fonts: **Atkinson Hyperlegible** and **Fraunces** under the SIL Open Font
 License (licence files in `assets/fonts/`). QR code generation uses the vendored
 MIT-licensed `qrcode-generator` (`mystery/vendor/`).
+
+## Slide & Solve
+
+Shared-screen sliding-tile puzzle: [play on GitHub Pages](https://jp1556352.github.io/GleeLume/slide-and-solve/). Select photo-style pictures, numbered tiles or original illustrated scenes; 2×2 to 5×5 grids; cooperative or sequential competitive (2–8 pairs); completion, fastest time or fewest moves. Every team receives the same legal scramble. The timer starts on the first valid move and is only displayed for timed play. No backend, phone pairing, resident data collection or persistence is needed. Existing photo-style art is GleeLume-generated and not documentary photography. Original illustrations are local raster assets.
+
+Run `node --test tools/slide-and-solve.test.mjs` and `node tools/slide-and-solve.e2e.mjs` (Chromium via BROWSER_PATH or /usr/bin/chromium; install tools dependencies). Run `node tools/assemble-site.mjs` to build the Pages output.

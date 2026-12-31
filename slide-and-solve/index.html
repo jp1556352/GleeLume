@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Slide &amp; Solve | GleeLume</title>
+  <meta name="description" content="Rebuild a picture or number puzzle together on one shared screen.">
+  <link rel="icon" href="../favicon.ico"><link rel="stylesheet" href="../assets/fonts.css">
+  <link rel="stylesheet" href="style.css"><script type="module" src="game.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to game</a>
+<header><a class="brand" href="../">Glee<span>Lume</span></a><a href="../#games">All games</a></header>
+<main id="main">
+<section id="setup">
+  <div class="intro"><div><p class="eyebrow">THE PUZZLE ROOM</p><h1>Slide &amp; Solve</h1><p>Rebuild a picture or put the numbers in order, one tile at a time.</p></div><img src="images/games.webp" alt="A warmly lit tabletop with dominoes, tea and puzzles" width="720" height="720"></div>
+  <form id="settings" class="panel">
+    <h2>Set up your game</h2>
+    <div class="fields">
+      <label>Puzzle type<select id="type"><option value="photo">Photo-style pictures</option><option value="numbers">Numbered tiles</option><option value="illustration">Illustrated scenes</option></select></label>
+      <label id="scene-label">Picture<select id="scene"></select></label>
+      <label>Grid size<select id="size"><option value="2">2 × 2 – Gentle</option><option value="3" selected>3 × 3 – Easy</option><option value="4">4 × 4 – Standard</option><option value="5">5 × 5 – Challenging</option></select></label>
+      <label>Play mode<select id="mode"><option value="cooperative">Cooperative – solve together</option><option value="competitive">Competitive – take turns</option></select></label>
+      <label id="teams-label" hidden>Number of teams<select id="teams"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+      <label>Winning condition<select id="criterion"><option value="completion">Complete the puzzle</option><option value="time">Fastest time</option><option value="moves">Fewest moves</option></select></label>
+    </div>
+    <p id="mode-note">One shared puzzle for everyone. Work together at your own pace.</p>
+    <button class="primary" type="submit">Start puzzle</button>
+  </form>
+  <section class="panel rules" id="rules"><h2>How to play</h2><ol><li>Slide a tile directly beside the empty square into that space.</li><li>Use the completed puzzle preview whenever you need it.</li><li>Keep moving tiles until the picture or numbers are in order.</li></ol><p>In competitive play, each resident and carer pair solves the same starting puzzle in turn. No time pressure unless timed play is selected.</p></section>
+</section>
+<section id="play" hidden>
+  <div class="play-header"><div><p class="eyebrow" id="turn"></p><h1 tabindex="-1" id="play-title">Slide &amp; Solve</h1></div><button id="exit" class="secondary">End game</button></div>
+  <div class="play-layout">
+    <div class="board-panel panel"><div id="board" role="group" aria-label="Sliding puzzle"></div><p id="feedback" role="status" aria-live="polite">Choose a tile beside the empty square.</p></div>
+    <aside class="side panel"><div class="stats"><div><span>Moves</span><strong id="moves">0</strong></div><div id="timer-wrap" hidden><span>Time</span><strong id="timer">0:00</strong></div></div>
+      <button id="preview-toggle" class="secondary" aria-expanded="false" aria-controls="preview-panel">Show completed puzzle</button>
+      <div id="preview-panel" hidden><h2>Completed puzzle</h2><div id="preview" role="group" aria-label="Completed puzzle preview"></div></div>
+      <p id="condition"></p><p>Choose a tile next to the empty square. You can also use Tab and Enter, or arrow keys to move focus.</p>
+    </aside>
+  </div>
+</section>
+<section id="finish" class="panel finish" hidden><p class="eyebrow" id="finish-kicker">PUZZLE COMPLETE</p><h1 id="finish-title" tabindex="-1"></h1><p id="finish-description"></p><div id="summary"></div><button id="next" class="primary" hidden>Next team</button><button id="again" class="primary" hidden>New puzzle</button><button id="back" class="secondary">Return to setup</button></section>
+</main>
+<footer>GleeLume · Made for sharing</footer>
+</body></html>

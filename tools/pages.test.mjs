@@ -40,6 +40,8 @@ test('Pages assembly and static-only mode', () => {
       vm.runInNewContext(script, { URL, window: { location: { href: url.href, search: url.search, hash: url.hash, replace: dest => { redirected = dest; } } } });
       assert.equal(redirected, new URL(canonical, 'https://example.github.io/GleeLume/').href);
     }
+    assert.match(fs.readFileSync(new URL('index.html', site), 'utf8'), /href="slide-and-solve\//);
+    for (const rel of ['slide-and-solve/index.html', 'slide-and-solve/engine.mjs', 'slide-and-solve/game.mjs', 'slide-and-solve/style.css', ...['games','manor','board','garden','harbour'].map(x=>'slide-and-solve/images/'+x+'.webp')]) assert.ok(fs.existsSync(new URL(rel, site)), rel);
     for (const dir of ['server', 'tools', '.git']) assert.ok(!fs.existsSync(new URL(dir, site)));
   } finally {
     delete globalThis.location;
