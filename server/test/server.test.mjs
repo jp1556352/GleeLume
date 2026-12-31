@@ -176,6 +176,13 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       ['/clue-and-seek/vendor/qrcode.mjs', 'text/javascript'],
       ['/Rise_and_Roll', 'text/html'],
       ['/Rise_and_Roll/', 'text/html'],
+      ['/slide-and-solve/', 'text/html'],
+      ['/slide-and-solve/images/games.webp', 'image/webp'],
+      ['/market-basket/', 'text/html'],
+      ['/market-basket/style.css', 'text/css'],
+      ['/market-basket/game.js', 'text/javascript'],
+      ['/market-basket/images/produce.webp', 'image/webp'],
+      ['/market-basket/images/basket.webp', 'image/webp'],
     ]) {
       const r = await fetch(`${s.base}${url}`);
       assert.equal(r.status, 200, url);
@@ -194,6 +201,8 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       ['/mystery/index.html?mode=rules', '/clue-and-seek/?mode=rules'],
       ['/mystery/controller.html?test=1', '/clue-and-seek/controller.html?test=1'],
       ['/clue-and-seek', '/clue-and-seek/'],
+      ['/slide-and-solve?test=1', '/slide-and-solve/?test=1'],
+      ['/market-basket?test=1', '/market-basket/?test=1'],
     ]) {
       const r = await fetch(s.base + oldPath, { redirect: 'manual' });
       assert.equal(r.status, 302, oldPath);

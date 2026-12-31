@@ -15,6 +15,7 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | `/clue-and-seek/` and `/Rise_and_Roll/` | Public game URLs used by the hub. |
 | `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
 | `rise-roll/` | Rise & Roll communal board, setup and one shared phone motion controller. |
+| `market-basket/` | Market Basket, a six-round cooperative shopping game for one shared screen with host-controlled pacing. |
 | `shared/` | Pure ES modules used by both the browser and the server: content (rooms, cast, witnesses, questions), rules engine, knowledge derivation, AI and view builders. No personal or hidden data is ever placed in a view sent to the TV. |
 | `server/` | Authoritative Node.js WebSocket server (`server/src/server.mjs`) that hosts the static site and validates game state. Clue & Seek saves to disk; Rise & Roll uses expiring in-memory sessions. |
 | `tools/` | Development tools: browser end-to-end tests, report builders and favicon generator. Not needed at runtime. |
@@ -22,6 +23,7 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | `assets/fonts/` | Locally bundled open-licence fonts (Atkinson Hyperlegible, Fraunces) with their OFL licence texts. |
 | `GleeLume-Mystery-Game-Issue-Report.docx` | Word issue report with every issue, test summary, limitations and open decisions. |
 | `GleeLume-Rise-and-Roll-Issue-Report.docx` | Rise & Roll issue report with severity, affected files, reproduction, resolution, verification and open decisions. |
+| `GleeLume-Market-Basket-Issue-Report.docx` | Market Basket issue report and verification results. |
 
 ## Play locally (full multiplayer)
 

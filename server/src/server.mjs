@@ -36,7 +36,7 @@ const MIME = {
 
 // Only these top-level paths are ever served as static files.
 // Everything else (server source, saved data, tools, git metadata) stays private.
-const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'rise-roll', 'favicon.ico']);
+const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'rise-roll', 'slide-and-solve', 'market-basket', 'favicon.ico']);
 const PAGE_ALIASES = new Map([
   ['/Rise_and_Roll', ['rise-roll/index.html', './rise-roll/']],
   ['/Rise_and_Roll/', ['rise-roll/index.html', '../rise-roll/']],
@@ -208,6 +208,8 @@ export function createApp(options = {}) {
       destination = '/clue-and-seek/';
     } else if (pathname === '/mystery/controller.html') {
       destination = '/clue-and-seek/controller.html';
+    } else if (pathname === '/slide-and-solve' || pathname === '/market-basket') {
+      destination = pathname + '/';
     }
     if (destination) {
       res.writeHead(302, { Location: destination + search, 'Cache-Control': 'no-store' });

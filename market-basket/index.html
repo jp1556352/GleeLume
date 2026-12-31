@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Basket | GleeLume</title>
+<link rel="stylesheet" href="style.css">
+<script src="game.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="GleeLume home"><span class="brand-mark" aria-hidden="true">✦</span>GleeLume</a>
+    <button class="utility" id="fullscreen" type="button" hidden>Full screen</button>
+  </div>
+</header>
+<main class="wrap">
+  <header class="intro">
+    <div>
+      <h1>Market Basket</h1>
+      <p class="instructions">Work together to find the items on the shopping list.</p>
+    </div>
+    <div class="round-meter" id="round-meter">
+      <p id="round-count"></p>
+      <div class="round-track" id="round-track" aria-hidden="true"></div>
+    </div>
+  </header>
+  <section id="game" aria-label="Market Basket game">
+    <div class="game-board">
+      <section class="shopping-list" aria-labelledby="round-title">
+        <p class="list-kicker">Shopping list</p>
+        <h2 class="round-title" id="round-title" tabindex="-1"></h2>
+        <ul class="items-to-find" id="shopping-items"></ul>
+        <div class="basket">
+          <p class="basket-label" id="basket-label"></p>
+          <div class="basket-fill" id="basket-fill" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section class="stall" id="stall" aria-label="Market stall"></section>
+    </div>
+    <footer class="controls">
+      <p class="feedback" id="feedback" role="status" aria-atomic="true">Tell the host which item to pick.</p>
+      <button class="action" id="advance" type="button">Skip round</button>
+    </footer>
+  </section>
+  <section class="summary" id="summary" aria-labelledby="summary-title" hidden>
+    <h2 id="summary-title" tabindex="-1">Market day complete</h2>
+    <p id="summary-result"></p>
+    <button class="action" id="replay" type="button">Play again</button>
+  </section>
+  <p id="screen-message" role="status" class="sr-only"></p>
+</main>
+</body>
+</html>
