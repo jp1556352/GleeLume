@@ -1,0 +1,20 @@
+# Rise and Roll implementation issue log
+
+Status at the current feature branch tip. Tests listed here are simulated Node and browser checks; no physical Android or iPhone shake tests have been performed.
+
+| ID | Severity | Status | Affected files | Finding and resolution | Verification |
+| --- | --- | --- | --- | --- | --- |
+| RR-1 | Major | Open | `server/src/rise-roll.mjs`, `server/src/server.mjs` | Rise and Roll sessions and pairing tokens are in memory and expire after 15 minutes. A server restart ends active sessions. No resident names or other personal data are persisted. Durable resume needs a separately reviewed storage schema and retention policy. | Expiry and session-isolation unit tests. |
+| RR-2 | Major | Open | `rise-roll/controller.js`, `rise-roll/controller.html` | Motion event threshold and iOS permission behavior are implemented but have not been validated on physical devices. The communal screen roll button is available as fallback. | Simulated gentle motion passed in Chromium. No physical-device motion test has been performed. |
+| RR-3 | Moderate | Open | `rise-roll/index.html`, `rise-roll/style.css`, `rise-roll/host.js` | Challenge and power-up selections remain disabled because final mechanics have not been approved. Separate proposals are recorded in `docs/RISE-AND-ROLL-PROPOSALS.md`. | Confirmed options are visibly disabled; server forces both false. |
+| RR-4 | Moderate | Open | `rise-roll/index.html`, `rise-roll/controller.html` | “Rise & Roll” trademark clearance has not been completed. | Release checklist reminder displayed in the rules screen. |
+| RR-5 | Moderate | Resolved | `rise-roll/host.js`, `rise-roll/controller.js`, `server/src/rise-roll.mjs`, `server/src/server.mjs` | The communal screen now resumes an in-memory game after refresh using a private host token. The shared phone reconnects using its local browser identifier. Sessions still do not survive a server restart (RR-1). | Service and WebSocket resume tests; Chromium E2E refresh check. |
+| RR-6 | Minor | Resolved | `rise-roll/style.css`, `rise-roll/host.js` | Board size, theme, endpoint overlaps and final square reservation are validated in server generation. A snake or ladder endpoint cannot also be another jump endpoint, preventing chains and loops. | Board generator tests across 25, 50, 75 and 100 squares. |
+| RR-7 | Major | Resolved | `server/src/server.mjs`, `server/src/rise-roll.mjs` | Pairing accepts one stable controller identifier, rejects another phone, validates the current session and limits duplicate rolls. Server calculates die value, movement and turn progression. | WebSocket integration test and service tests. |
+| RR-8 | Minor | Resolved | `server/src/rise-roll.mjs`, `server/test/rise-roll.test.mjs` | The penultimate square is reserved so exact-roll games always have a safe final step. Jumps have unique interior endpoints and cannot chain or loop. | Board generation tests cover all four sizes and assert endpoint rules. |
+| RR-9 | Minor | Resolved | `rise-roll/host.js`, `rise-roll/style.css` | A bundled font lacked the arrow glyphs used for jump markers, making them render as missing symbols. Replaced arrows with text labels. | Chromium screenshot review after the change confirmed readable ladder and snake labels. |
+| RR-10 | Moderate | Resolved | `tools/e2e.mjs` | The existing Clue & Seek E2E script called async game creation and start methods without awaiting them. The proven-answer section failed when it accessed the unresolved creation promise. Both calls now await completion. | Existing GleeLume E2E passed: 169/169 checks, 31 axe runs and 0 WCAG A/AA violations. |
+
+## Unverified scope
+
+Automated tests do not establish physical shake usability, end-to-end QR scanning on iOS/Android, screen-reader behavior on TV browsers, or regression-free operation in every deployed environment. GitHub Pages and Render deployment configuration must be checked before external play. Existing Clue & Seek regression tests cover shared server behavior when run, but cannot establish compatibility with live production data without deployment testing.

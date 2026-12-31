@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, '_site');
 
 const FILES = ['index.html', 'hub.css', 'hub.js', 'favicon.ico'];
-const DIRS = ['assets', 'mystery', 'shared'];
+const DIRS = ['assets', 'mystery', 'shared', 'rise-roll'];
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -44,6 +44,8 @@ const required = [
   'hub.js',
   'favicon.ico',
   'mystery/index.html',
+  'rise-roll/index.html',
+  'rise-roll/controller.html',
   'mystery/controller.html',
   'mystery/js/controller.js',
   'mystery/js/play.js',

@@ -1,9 +1,9 @@
 # GleeLume
 
 **Original shared-play games for friends, family and care homes.** One big screen,
-one phone per team, no downloads and no accounts.
+one phone per team or one shared phone, no downloads and no accounts.
 
-This repository contains the GleeLume hub and its first game,
+This repository contains the GleeLume hub and its games,
 **Clue & Seek — A GleeLume Mystery** (working title; the name, cast and
 rooms are provisional and easy to change — see [Renaming things](#renaming-things)).
 
@@ -13,12 +13,14 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | --- | --- |
 | `index.html`, `hub.css`, `hub.js` | The GleeLume hub page (static). |
 | `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
+| `rise-roll/` | Rise & Roll communal board, setup and one shared phone motion controller. |
 | `shared/` | Pure ES modules used by both the browser and the server: content (rooms, cast, witnesses, questions), rules engine, knowledge derivation, AI and view builders. No personal or hidden data is ever placed in a view sent to the TV. |
-| `server/` | Authoritative Node.js WebSocket server (`server/src/server.mjs`) that hosts the static site, keeps every game's real state, handles reconnect/resume and saves games to disk. |
-| `tools/` | Development tools: browser end-to-end test (`e2e.mjs`), report builder (`build-report.mjs`), favicon generator. Not needed at runtime. |
+| `server/` | Authoritative Node.js WebSocket server (`server/src/server.mjs`) that hosts the static site and validates game state. Clue & Seek saves to disk; Rise & Roll uses expiring in-memory sessions. |
+| `tools/` | Development tools: browser end-to-end tests, report builders and favicon generator. Not needed at runtime. |
 | `docs/` | Rules, deployment guide and the issue log. |
 | `assets/fonts/` | Locally bundled open-licence fonts (Atkinson Hyperlegible, Fraunces) with their OFL licence texts. |
 | `GleeLume-Mystery-Game-Issue-Report.docx` | Word issue report with every issue, test summary, limitations and open decisions. |
+| `GleeLume-Rise-and-Roll-Issue-Report.docx` | Rise & Roll issue report with severity, affected files, reproduction, resolution, verification and open decisions. |
 
 ## Play locally (full multiplayer)
 
@@ -37,6 +39,14 @@ npm start         # http://localhost:8080
    (`http://localhost:8080/mystery/controller.html#join=…`). Scan it with a phone
    on the same Wi-Fi, or open the link in another browser tab/window to act as that team.
 3. The host presses **Start the investigation**.
+
+Rise & Roll is available from the hub’s **Board games** section. Open
+`/rise-roll/` on the communal screen, review the setup, scan its one shared-phone
+QR code, and start the game. A gentle phone shake rolls the die. The communal
+screen also has an accessible roll button. Rise & Roll sessions use the same
+WebSocket endpoint and server process as Clue & Seek, with separate session IDs
+and state. Sessions are currently in-memory, expire after 15 minutes without
+activity, and do not resume after a server restart. Do not use resident names.
 
 To let phones on the same Wi-Fi join when the server runs on a laptop, use the
 laptop's LAN address (the server prints it on startup). For remote players or QR
@@ -58,7 +68,9 @@ screenshots are written to `tools/artifacts/` (git-ignored).
 | Knowledge & notebook reasoning | `node --test --test-reporter=tap server/test/knowledge.test.mjs` | 11 / 11 passed |
 | AI behaviour | `node --test --test-reporter=tap server/test/ai.test.mjs` | 7 / 7 passed |
 | Server / WebSocket integration | `node --test --test-reporter=tap server/test/server.test.mjs` | 7 / 7 passed |
-| Browser end-to-end + accessibility | `cd tools; npm ci; node e2e.mjs` | 159 / 159 checks, 30 axe scans with 0 WCAG A/AA violations, 38 screenshots |
+| Rise & Roll service + WebSocket | `node --test --test-reporter=tap server/test/rise-roll.test.mjs` | 9 / 9 passed |
+| Browser end-to-end + accessibility | `cd tools; npm ci; node e2e.mjs` | 169 / 169 checks, 31 axe scans with 0 WCAG A/AA violations, 38 screenshots |
+| Rise & Roll browser + accessibility | `cd tools; npm run rise-roll:e2e` | Setup, board, pairing, simulated shake, refresh resume and axe checks |
 
 `server` also has `npm test` which runs all four Node suites. The end-to-end test
 drives real Edge browsers through `playwright-core` against a real server on an
