@@ -49,7 +49,7 @@ local machine or LAN with no hosting at all (see the README).
 | --- | --- | --- |
 | `PORT` | `8080` | TCP port to listen on (most platforms set this for you). |
 | `HOST` | `0.0.0.0` | Interface to bind. Use `127.0.0.1` when a local reverse proxy terminates TLS. |
-| `PUBLIC_BASE_URL` | *(empty)* | The public origin players use, e.g. `https://gleelume.example.org`. Used to build the QR / invite links (`${PUBLIC_BASE_URL}/mystery/controller.html#join=…`). If empty, the server guesses from the request's Host header or its LAN IP, which is fine locally but **must be set in production**. No trailing slash. |
+| `PUBLIC_BASE_URL` | *(empty)* | The public origin players use, e.g. `https://gleelume.example.org`. Used to build the QR / invite links (`${PUBLIC_BASE_URL}/clue-and-seek/controller.html#join=…`). If empty, the server guesses from the request's Host header or its LAN IP, which is fine locally but **must be set in production**. No trailing slash. |
 | `DATA_DIR` | `server/data` | Where saved games are written (`<DATA_DIR>/games/<gameId>.json`). Point it at a persistent disk in production. |
 | `AI_STEP_MS` | `1200` | Pause between automated AI actions, in milliseconds. Lower values make AI turns faster. |
 
@@ -164,15 +164,15 @@ copy must be told where it is.
    ```
 
    With an empty setting, github.io shows a missing-server notice. Other hosts use their own origin (same-origin `/ws`
-   and `/mystery/controller.html`). When it is set, the TV and controllers open the
+   and `/clue-and-seek/controller.html`). When it is set, the TV and controllers open the
    WebSocket at `${gameServerUrl}/ws` and invite links use the server's
    `PUBLIC_BASE_URL`.
 3. Select **Settings → Pages → GitHub Actions**. Run the Pages workflow on
    main after configuring the variable. Verify the artifact locally with
    `node --test tools/pages.test.mjs`.
 4. The hub is then at `https://<owner>.github.io/GleeLume/` and the game at
-   `https://<owner>.github.io/GleeLume/mystery/`. Because all paths in the site are
-   relative (`../assets/…`, `../shared/…`, `mystery/`), the same files work at the
+   `https://<owner>.github.io/GleeLume/clue-and-seek/`. Because all paths in the site are
+   relative (`../assets/…`, `../shared/…`, `clue-and-seek/`), the same files work at the
    domain root (backend) and under the `/GleeLume/` sub-path (Pages).
 
 Notes:
@@ -237,3 +237,7 @@ Notes:
   `PUBLIC_BASE_URL`; then either serve everything from that host (Option A)
   or point `mystery/js/config.js` at it for the Pages copy (Option B).
 
+
+### Clue & Seek public route
+
+The canonical host URL is `/clue-and-seek/`, and the controller is `/clue-and-seek/controller.html`. The Node server maps the branded route to the existing source folder; the Pages assembler copies the same source files to the branded route. Legacy host and controller URLs under `/mystery/` redirect to the new route, retaining query strings and client-side fragments such as `#rules` or `#join=…`. Old asset URLs remain available. No game IDs, credentials, WebSocket paths or save records change.

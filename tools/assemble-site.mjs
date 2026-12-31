@@ -37,6 +37,30 @@ if (process.env.GAME_SERVER_URL) {
     `window.GLEELUME_CONFIG = ${JSON.stringify({ gameServerUrl: url.origin })};\n`);
 }
 
+// Publish the branded URL without moving the shared source files. Copy after
+// the optional backend-origin override so both asset trees stay consistent.
+fs.cpSync(path.join(OUT, 'mystery'), path.join(OUT, 'clue-and-seek'), { recursive: true });
+
+// Keep previously distributed links and scanned QR codes working on static Pages.
+// The join token is a URL fragment, so it must be copied in the browser.
+for (const [file, target] of [
+  ['index.html', '../clue-and-seek/'],
+  ['controller.html', '../clue-and-seek/controller.html'],
+]) {
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clue &amp; Seek — new address</title>
+<script>
+  const target = new URL(${JSON.stringify(target)}, window.location.href);
+  target.search = window.location.search;
+  target.hash = window.location.hash;
+  window.location.replace(target.href);
+</script>
+</head><body><main><h1>Clue &amp; Seek has moved</h1><p><a href="${target}">Continue to Clue &amp; Seek</a>.</p></main></body></html>
+`;
+  fs.writeFileSync(path.join(OUT, 'mystery', file), html);
+}
+
 // Fail the build loudly if the essential entry points are missing.
 const required = [
   'index.html',
@@ -47,6 +71,11 @@ const required = [
   'mystery/controller.html',
   'mystery/js/controller.js',
   'mystery/js/play.js',
+  'clue-and-seek/index.html',
+  'clue-and-seek/controller.html',
+  'clue-and-seek/js/config.js',
+  'clue-and-seek/js/controller.js',
+  'clue-and-seek/js/play.js',
   'shared/engine.mjs',
   'assets/fonts.css',
 ];
