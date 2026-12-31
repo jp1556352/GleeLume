@@ -17,6 +17,11 @@ test('Pages assembly and static-only mode', () => {
     const config = fs.readFileSync(new URL('mystery/js/config.js', site), 'utf8');
     globalThis.window = { GLEELUME_CONFIG: JSON.parse(config.split(' = ')[1].split(';')[0]) };
     assert.equal(wsUrl(), 'wss://game.example.org/ws');
+    for (const [alias, base] of [['Clue_and_Seek', './mystery/'], ['Rise_and_Roll', './rise-roll/']]) {
+      const html = fs.readFileSync(new URL(alias, site), 'utf8');
+      assert.match(html, new RegExp(`<base href="\\${base}">`));
+      assert.match(html, /<title>/);
+    }
     for (const dir of ['server', 'tools', '.git']) assert.ok(!fs.existsSync(new URL(dir, site)));
   } finally {
     delete globalThis.location;

@@ -37,6 +37,10 @@ const MIME = {
 // Only these top-level paths are ever served as static files.
 // Everything else (server source, saved data, tools, git metadata) stays private.
 const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'rise-roll', 'favicon.ico']);
+const PAGE_ALIASES = new Map([
+  ['/Clue_and_Seek', ['mystery/index.html', './mystery/']],
+  ['/Rise_and_Roll', ['rise-roll/index.html', './rise-roll/']],
+]);
 
 function getLanIp() {
   const nets = os.networkInterfaces();
@@ -193,6 +197,27 @@ export function createApp(options = {}) {
       const healthy = service.store.healthy !== false;
       res.writeHead(healthy ? 200 : 503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ ok: healthy, storage: store ? 'durable' : 'local', service: 'gleelume-wrenfield', games: service.records.size, time: new Date().toISOString() }));
+      return;
+    }
+    const pageAlias = PAGE_ALIASES.get(pathname);
+    if (pageAlias) {
+      const [source, baseHref] = pageAlias;
+      fs.readFile(path.join(rootDir, source), 'utf8', (err, html) => {
+        if (err) {
+          res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end('<!doctype html><title>Not found</title><p>Game page unavailable.</p>');
+          return;
+        }
+        const page = html.replace(/<head>/i, `<head>\n  <base href="${baseHref}">`);
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': Buffer.byteLength(page),
+          'Cache-Control': 'no-cache',
+          'Content-Security-Policy': CSP,
+        });
+        if (req.method === 'HEAD') { res.end(); return; }
+        res.end(page);
+      });
       return;
     }
     let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');

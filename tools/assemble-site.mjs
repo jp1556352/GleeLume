@@ -14,6 +14,10 @@ const OUT = path.join(ROOT, '_site');
 
 const FILES = ['index.html', 'hub.css', 'hub.js', 'favicon.ico'];
 const DIRS = ['assets', 'mystery', 'shared', 'rise-roll'];
+const PAGE_ALIASES = [
+  ['Clue_and_Seek', 'mystery/index.html', './mystery/'],
+  ['Rise_and_Roll', 'rise-roll/index.html', './rise-roll/'],
+];
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
@@ -26,6 +30,14 @@ for (const d of DIRS) {
     recursive: true,
     filter: (src) => !/(^|[\\/])node_modules([\\/]|$)/.test(src) && !/\.DS_Store$/.test(src),
   });
+}
+
+// Project Pages serves folders with a trailing slash. These extensionless
+// landing files keep the public game URLs exactly /Clue_and_Seek and
+// /Rise_and_Roll while using each game's normal asset paths.
+for (const [alias, source, baseHref] of PAGE_ALIASES) {
+  const html = fs.readFileSync(path.join(ROOT, source), 'utf8');
+  fs.writeFileSync(path.join(OUT, alias), html.replace(/<head>/i, `<head>\n  <base href="${baseHref}">`));
 }
 
 // Optional public Pages setting. Never put secrets into client configuration.
@@ -46,6 +58,8 @@ const required = [
   'mystery/index.html',
   'rise-roll/index.html',
   'rise-roll/controller.html',
+  'Clue_and_Seek',
+  'Rise_and_Roll',
   'mystery/controller.html',
   'mystery/js/controller.js',
   'mystery/js/play.js',

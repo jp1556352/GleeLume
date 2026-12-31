@@ -4,7 +4,7 @@
 one phone per team or one shared phone, no downloads and no accounts.
 
 This repository contains the GleeLume hub and its games,
-**Clue & Seek — A GleeLume Mystery** (working title; the name, cast and
+**Clue & Seek — A GleeLume Mystery** (working title; the cast and
 rooms are provisional and easy to change — see [Renaming things](#renaming-things)).
 
 ## What is in this repository
@@ -12,6 +12,7 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | Path | What it is |
 | --- | --- |
 | `index.html`, `hub.css`, `hub.js` | The GleeLume hub page (static). |
+| `/Clue_and_Seek` and `/Rise_and_Roll` | Short extensionless game URLs used by the public hub. |
 | `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
 | `rise-roll/` | Rise & Roll communal board, setup and one shared phone motion controller. |
 | `shared/` | Pure ES modules used by both the browser and the server: content (rooms, cast, witnesses, questions), rules engine, knowledge derivation, AI and view builders. No personal or hidden data is ever placed in a view sent to the TV. |
@@ -39,7 +40,7 @@ npm start         # http://localhost:8080
 3. Start play from the communal screen when the game is ready.
 
 Rise & Roll is available alongside Clue & Seek on the hub. Open
-`/rise-roll/` on the communal screen, review the setup, scan its one shared-phone
+`/Rise_and_Roll` on the communal screen, review the setup, scan its one shared-phone
 QR code, and start the game. A gentle phone shake rolls the die. The communal
 screen also has an accessible roll button. Rise & Roll sessions use the same
 WebSocket endpoint and server process as Clue & Seek, with separate session IDs
