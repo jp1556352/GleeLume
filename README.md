@@ -33,14 +33,12 @@ npm ci            # installs ws (the only runtime dependency)
 npm start         # http://localhost:8080
 ```
 
-1. On the TV / shared screen open <http://localhost:8080/> and choose
-   **Play Clue & Seek** → **New game**.
-2. In the lobby, each human seat shows a QR code and a link
-   (`http://localhost:8080/mystery/controller.html#join=…`). Scan it with a phone
-   on the same Wi-Fi, or open the link in another browser tab/window to act as that team.
-3. The host presses **Start the investigation**.
+1. On the TV / shared screen open <http://localhost:8080/> and choose a game from the hub.
+2. Follow that game's setup. Clue & Seek has one private phone controller per human team;
+   Rise & Roll uses one shared phone passed around between turns.
+3. Start play from the communal screen when the game is ready.
 
-Rise & Roll is available from the hub’s **Board games** section. Open
+Rise & Roll is available alongside Clue & Seek on the hub. Open
 `/rise-roll/` on the communal screen, review the setup, scan its one shared-phone
 QR code, and start the game. A gentle phone shake rolls the die. The communal
 screen also has an accessible roll button. Rise & Roll sessions use the same
@@ -53,7 +51,7 @@ laptop's LAN address (the server prints it on startup). For remote players or QR
 codes that work anywhere, put the server behind HTTPS and set `PUBLIC_BASE_URL`
 before sharing the lobby — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-The game runs with **6–24 team seats**. Seats not taken by phones are played by the
+Clue & Seek runs with **6–24 team seats**. Seats not taken by phones are played by the
 built-in AI investigators, so a single person can start a six-seat game immediately.
 
 ## Tests
@@ -80,7 +78,7 @@ TV resume, reload of an eliminated phone, the proven-answer accusation shortcut,
 and axe-core scans (WCAG 2.0/2.1/2.2 A + AA tags) of every major screen. Set
 `EDGE_PATH` if Edge is installed somewhere other than the default Windows location.
 
-## Rules in brief
+## Clue & Seek rules in brief
 
 Full rules: [docs/RULES.md](docs/RULES.md). The short version:
 
