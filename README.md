@@ -1,10 +1,10 @@
 # GleeLume
 
 **Original shared-play games for friends, family and care homes.** One big screen,
-one phone per team, no downloads and no accounts.
+one phone per team or one shared phone, no downloads and no accounts.
 
-This repository contains the GleeLume hub and its first game,
-**Clue & Seek — A GleeLume Mystery** (working title; the name, cast and
+This repository contains the GleeLume hub and its games,
+**Clue & Seek — A GleeLume Mystery** (working title; the cast and
 rooms are provisional and easy to change — see [Renaming things](#renaming-things)).
 
 ## What is in this repository
@@ -12,13 +12,16 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | Path | What it is |
 | --- | --- |
 | `index.html`, `hub.css`, `hub.js` | The GleeLume hub page (static). |
-| `mystery/` | Source files for the TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
+| `/clue-and-seek/` and `/Rise_and_Roll` | Public game URLs used by the hub. |
+| `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
+| `rise-roll/` | Rise & Roll communal board, setup and one shared phone motion controller. |
 | `shared/` | Pure ES modules used by both the browser and the server: content (rooms, cast, witnesses, questions), rules engine, knowledge derivation, AI and view builders. No personal or hidden data is ever placed in a view sent to the TV. |
-| `server/` | Authoritative Node.js WebSocket server (`server/src/server.mjs`) that hosts the static site, keeps every game's real state, handles reconnect/resume and saves games to disk. |
-| `tools/` | Development tools: browser end-to-end test (`e2e.mjs`), report builder (`build-report.mjs`), favicon generator. Not needed at runtime. |
+| `server/` | Authoritative Node.js WebSocket server (`server/src/server.mjs`) that hosts the static site and validates game state. Clue & Seek saves to disk; Rise & Roll uses expiring in-memory sessions. |
+| `tools/` | Development tools: browser end-to-end tests, report builders and favicon generator. Not needed at runtime. |
 | `docs/` | Rules, deployment guide and the issue log. |
 | `assets/fonts/` | Locally bundled open-licence fonts (Atkinson Hyperlegible, Fraunces) with their OFL licence texts. |
 | `GleeLume-Mystery-Game-Issue-Report.docx` | Word issue report with every issue, test summary, limitations and open decisions. |
+| `GleeLume-Rise-and-Roll-Issue-Report.docx` | Rise & Roll issue report with severity, affected files, reproduction, resolution, verification and open decisions. |
 
 ## Play locally (full multiplayer)
 
@@ -31,19 +34,25 @@ npm ci            # installs ws (the only runtime dependency)
 npm start         # http://localhost:8080
 ```
 
-1. On the TV / shared screen open <http://localhost:8080/> and choose
-   **Play Clue & Seek** → **New game**.
-2. In the lobby, each human seat shows a QR code and a link
-   (`http://localhost:8080/clue-and-seek/controller.html#join=…`). Scan it with a phone
-   on the same Wi-Fi, or open the link in another browser tab/window to act as that team.
-3. The host presses **Start the investigation**.
+1. On the TV / shared screen open <http://localhost:8080/> and choose a game from the hub.
+2. Follow that game's setup. Clue & Seek has one private phone controller per human team;
+   Rise & Roll uses one shared phone passed around between turns.
+3. Start play from the communal screen when the game is ready.
+
+Rise & Roll is available alongside Clue & Seek on the hub. Open
+`/Rise_and_Roll` on the communal screen, review the setup, scan its one shared-phone
+QR code, and start the game. A gentle phone shake rolls the die. The communal
+screen also has an accessible roll button. Rise & Roll sessions use the same
+WebSocket endpoint and server process as Clue & Seek, with separate session IDs
+and state. Sessions are currently in-memory, expire after 15 minutes without
+activity, and do not resume after a server restart. Do not use resident names.
 
 To let phones on the same Wi-Fi join when the server runs on a laptop, use the
 laptop's LAN address (the server prints it on startup). For remote players or QR
 codes that work anywhere, put the server behind HTTPS and set `PUBLIC_BASE_URL`
 before sharing the lobby — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-The game runs with **6–24 team seats**. Seats not taken by phones are played by the
+Clue & Seek runs with **6–24 team seats**. Seats not taken by phones are played by the
 built-in AI investigators, so a single person can start a six-seat game immediately.
 
 ## Tests
@@ -58,7 +67,9 @@ screenshots are written to `tools/artifacts/` (git-ignored).
 | Knowledge & notebook reasoning | `node --test --test-reporter=tap server/test/knowledge.test.mjs` | 11 / 11 passed |
 | AI behaviour | `node --test --test-reporter=tap server/test/ai.test.mjs` | 7 / 7 passed |
 | Server / WebSocket integration | `node --test --test-reporter=tap server/test/server.test.mjs` | 7 / 7 passed |
-| Browser end-to-end + accessibility | `cd tools; npm ci; node e2e.mjs` | 159 / 159 checks, 30 axe scans with 0 WCAG A/AA violations, 38 screenshots |
+| Rise & Roll service + WebSocket | `node --test --test-reporter=tap server/test/rise-roll.test.mjs` | 9 / 9 passed |
+| Browser end-to-end + accessibility | `cd tools; npm ci; node e2e.mjs` | 169 / 169 checks, 31 axe scans with 0 WCAG A/AA violations, 38 screenshots |
+| Rise & Roll browser + accessibility | `cd tools; npm run rise-roll:e2e` | Setup, board, pairing, simulated shake, refresh resume and axe checks |
 
 `server` also has `npm test` which runs all four Node suites. The end-to-end test
 drives real Edge browsers through `playwright-core` against a real server on an
@@ -68,7 +79,7 @@ TV resume, reload of an eliminated phone, the proven-answer accusation shortcut,
 and axe-core scans (WCAG 2.0/2.1/2.2 A + AA tags) of every major screen. Set
 `EDGE_PATH` if Edge is installed somewhere other than the default Windows location.
 
-## Rules in brief
+## Clue & Seek rules in brief
 
 Full rules: [docs/RULES.md](docs/RULES.md). The short version:
 
@@ -165,5 +176,3 @@ GleeLume. Artwork is drawn in code (CSS/SVG); no third-party game assets are use
 Bundled fonts: **Atkinson Hyperlegible** and **Fraunces** under the SIL Open Font
 License (licence files in `assets/fonts/`). QR code generation uses the vendored
 MIT-licensed `qrcode-generator` (`mystery/vendor/`).
-
-Public game URL: `/clue-and-seek/` (phone: `/clue-and-seek/controller.html`). The source stays in `mystery/`; the old host and phone addresses redirect, preserving query strings and fragments.

@@ -8,9 +8,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { randomBytes } from 'node:crypto';
 import { GameService } from './game-service.mjs';
 import { SupabaseStore } from './store.mjs';
 import { buildHostView, buildTeamView } from '../../shared/views.mjs';
+import { RiseRollService } from './rise-roll.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,7 +36,10 @@ const MIME = {
 
 // Only these top-level paths are ever served as static files.
 // Everything else (server source, saved data, tools, git metadata) stays private.
-const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'favicon.ico']);
+const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'rise-roll', 'favicon.ico']);
+const PAGE_ALIASES = new Map([
+  ['/Rise_and_Roll', ['rise-roll/index.html', './rise-roll/']],
+]);
 
 function getLanIp() {
   const nets = os.networkInterfaces();
@@ -74,9 +79,11 @@ export function createApp(options = {}) {
     now: options.now,
     sessionMs: options.sessionMs,
   });
+  const riseRoll = new RiseRollService();
 
   const hostSockets = new Map(); // gameId -> Set<ws>
   const teamSockets = new Map(); // gameId -> Map<teamIndex, Set<ws>>
+  const risePhoneSockets = new Map(); // one live shared-phone socket per Rise & Roll game
 
   function presence(gameId) {
     const connected = new Set();
@@ -192,9 +199,9 @@ export function createApp(options = {}) {
       res.end(JSON.stringify({ ok: healthy, storage: store ? 'durable' : 'local', service: 'gleelume-wrenfield', games: service.records.size, time: new Date().toISOString() }));
       return;
     }
-    // Public branded route; keep legacy asset paths and QR/host bookmarks working.
-    // A fragment (including a join token or #rules) stays client-side and browsers
-    // inherit it across an HTTP redirect without a replacement fragment.
+    // Keep legacy mystery entry points working while exposing the branded
+    // Clue & Seek address. Rise & Roll's exact extensionless entry is served
+    // below from its normal source file.
     let destination;
     if (pathname === '/mystery' || pathname === '/mystery/' || pathname === '/mystery/index.html' || pathname === '/clue-and-seek') {
       destination = '/clue-and-seek/';
@@ -207,6 +214,27 @@ export function createApp(options = {}) {
       return;
     }
     if (pathname.startsWith('/clue-and-seek/')) pathname = '/mystery/' + pathname.slice('/clue-and-seek/'.length);
+    const pageAlias = PAGE_ALIASES.get(pathname);
+    if (pageAlias) {
+      const [source, baseHref] = pageAlias;
+      fs.readFile(path.join(rootDir, source), 'utf8', (err, html) => {
+        if (err) {
+          res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end('<!doctype html><title>Not found</title><p>Game page unavailable.</p>');
+          return;
+        }
+        const page = html.replace(/<head>/i, `<head>\n  <base href="${baseHref}">`);
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': Buffer.byteLength(page),
+          'Cache-Control': 'no-cache',
+          'Content-Security-Policy': CSP,
+        });
+        if (req.method === 'HEAD') { res.end(); return; }
+        res.end(page);
+      });
+      return;
+    }
     let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
     let filePath = path.resolve(rootDir, rel);
     // Resolve directories to index.html (e.g. /mystery/ -> /mystery/index.html)
@@ -247,6 +275,13 @@ export function createApp(options = {}) {
 
   function sendError(ws, reqId, code, message) {
     sendJson(ws, { type: 'error', reqId: reqId ?? null, code, message });
+  }
+
+  function broadcastRise(gameId) {
+    const game = riseRoll.games.get(gameId);
+    if (!game) return;
+    const view = riseRoll.publicView(game);
+    for (const client of wss.clients) if (client.readyState === 1 && client.meta.riseGameId === gameId) sendJson(client, { type: 'rise:update', view });
   }
 
   function detach(ws) {
@@ -320,10 +355,15 @@ export function createApp(options = {}) {
   }
 
   wss.on('connection', (ws, req) => {
-    ws.meta = { req, role: null, gameId: null, teamIndex: null, token: null, hostToken: null, alive: true };
+      ws.meta = { req, role: null, gameId: null, teamIndex: null, token: null, hostToken: null, alive: true, riseRole: null, riseGameId: null, riseControllerId: null };
     ws.on('pong', () => { ws.meta.alive = true; });
     ws.on('error', () => {});
     ws.on('close', () => {
+      if (ws.meta.riseRole === 'phone') {
+        if (risePhoneSockets.get(ws.meta.riseGameId) === ws) risePhoneSockets.delete(ws.meta.riseGameId);
+        const game = riseRoll.games.get(ws.meta.riseGameId);
+        if (game) { riseRoll.disconnect(ws.meta.riseGameId, ws.meta.riseControllerId); broadcastRise(ws.meta.riseGameId); }
+      }
       void service.enqueue(() => {
         const prev = detach(ws);
         if (prev && prev.gameId) broadcast(prev.gameId);
@@ -367,6 +407,39 @@ export function createApp(options = {}) {
       case 'ping':
         sendJson(ws, { type: 'pong', reqId });
         return;
+
+      case 'rise:create': {
+        const view = riseRoll.create(msg.config || {});
+        ws.meta.riseRole = 'host'; ws.meta.riseGameId = view.gameId;
+        sendJson(ws, { type: 'rise:created', reqId, view, pairToken: riseRoll.get(view.gameId).pairToken, hostToken: riseRoll.get(view.gameId).hostToken }); return;
+      }
+      case 'rise:resume': {
+        const view = riseRoll.resume(msg.gameId, msg.hostToken);
+        ws.meta.riseRole = 'host'; ws.meta.riseGameId = view.gameId;
+        sendJson(ws, { type:'rise:resumed', reqId, view, pairToken:riseRoll.get(view.gameId).pairToken }); return;
+      }
+      case 'rise:pair': {
+        const proposedId = typeof msg.controllerId === 'string' && /^[a-zA-Z0-9_-]{20,100}$/.test(msg.controllerId) ? msg.controllerId : null;
+        ws.meta.riseControllerId = ws.meta.riseControllerId || proposedId || randomBytes(24).toString('base64url');
+        const currentPhone = risePhoneSockets.get(riseRoll.pairs.get(msg.token));
+        if (currentPhone && currentPhone !== ws && currentPhone.readyState === 1) return sendError(ws, reqId, 'PHONE_ALREADY_PAIRED', 'One shared phone is already connected to this game.');
+        const view = riseRoll.pair(msg.token, ws.meta.riseControllerId);
+        ws.meta.riseRole = 'phone'; ws.meta.riseGameId = view.gameId;
+        risePhoneSockets.set(view.gameId, ws);
+        sendJson(ws, { type: 'rise:paired', reqId, view }); broadcastRise(view.gameId); return;
+      }
+      case 'rise:start': {
+        if (ws.meta.riseRole !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Only the game screen can start play.');
+        const view = riseRoll.start(ws.meta.riseGameId); broadcastRise(view.gameId); sendJson(ws, { type: 'rise:ack', reqId }); return;
+      }
+      case 'rise:roll':
+      case 'rise:hostRoll': {
+        const host = msg.type === 'rise:hostRoll';
+        if ((host && ws.meta.riseRole !== 'host') || (!host && ws.meta.riseRole !== 'phone')) return sendError(ws, reqId, 'NOT_AUTHENTICATED', 'Join this game first.');
+        const g = riseRoll.get(ws.meta.riseGameId);
+        const view = riseRoll.roll(g.gameId, g.teams[g.turn].id, host ? null : ws.meta.riseControllerId);
+        broadcastRise(view.gameId); sendJson(ws, { type: 'rise:ack', reqId, view }); return;
+      }
 
       case 'host:create': {
         const rec = await service.createGame(msg.config && typeof msg.config === 'object' ? msg.config : {}, { baseUrl: baseUrlFor(ws) });

@@ -168,6 +168,28 @@ img, svg { max-width: 100%; height: auto; display: block; }
   color: #d8def1; font-size: 1.05rem; letter-spacing: 0.02em;
 }
 
+.game-sampler {
+  min-height: 420px; display: grid; place-items: center;
+  border-radius: 32px; isolation: isolate;
+  background: radial-gradient(circle at 50% 48%, rgba(255, 211, 107, 0.15), transparent 60%);
+}
+.sampler-glow { position: absolute; width: 64%; aspect-ratio: 1; border-radius: 50%; background: rgba(255, 211, 107, 0.11); filter: blur(3px); z-index: -1; }
+.sampler-card {
+  position: absolute; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end;
+  width: min(66%, 300px); min-height: 240px; padding: 1.4rem; border-radius: 22px;
+  color: var(--ink); background: #fff8e7; border: 2px solid rgba(255,255,255,.7);
+  box-shadow: 0 28px 60px -28px rgba(0,0,0,.7); font-family: var(--font-display); font-size: 1.5rem; font-weight: 700;
+}
+.sampler-card small { font-family: var(--font-body); font-size: .9rem; color: var(--ink-soft); font-weight: 600; }
+.sampler-mystery { left: 2%; top: 7%; transform: rotate(-8deg); background: linear-gradient(145deg,#fff8e7 15%,#dce4f5); }
+.sampler-race { right: 1%; bottom: 9%; transform: rotate(7deg); background: linear-gradient(145deg,#fff8e7 15%,#dff0cf); }
+.sampler-symbol { display: grid; place-items: center; width: 100%; height: 130px; margin-bottom: .5rem; color: #203b78; font: 700 6rem/1 Georgia,serif; }
+.sampler-board { width: 100%; height: 130px; display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; margin-bottom: .5rem; }
+.sampler-board i { display: grid; place-items: center; border: 2px solid #65894c; border-radius: 7px; background: #e9f1d9; color: #284022; font: 700 1rem var(--font-body); font-style: normal; }
+.sampler-board i:nth-child(2n) { background: #fff2bf; }
+.sampler-die { position: absolute; z-index: 2; right: 14%; top: 22%; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 15px; color: #362400; background: var(--amber); border: 3px solid #fff1c4; box-shadow: 0 12px 20px #0005; font: 3rem/1 Georgia,serif; transform: rotate(12deg); }
+.game-sampler .art-caption { position: absolute; bottom: -1.5rem; width: 100%; }
+
 /* ---------------------------------------------------------------- sections */
 section { scroll-margin-top: 90px; }
 .section-head { max-width: 46rem; margin-bottom: clamp(1.8rem, 4vw, 2.8rem); }
@@ -175,6 +197,26 @@ h2 { font-size: clamp(2.1rem, 4.6vw, 3.1rem); margin: 0; }
 .lede-sm { font-size: 1.2rem; color: var(--ink-soft); }
 
 .featured { padding: clamp(3.5rem, 7vw, 5.5rem) 0; }
+
+.game-library { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.5rem; align-items: stretch; }
+.game-library .game-card { display: flex; flex-direction: column; min-width: 0; }
+.game-library .game-card-art, .game-library .rise-card-art { min-height: 260px; height: 260px; padding: 1.15rem; }
+.game-library .game-card-thumb { min-height: 0; }
+.game-library .game-card-thumb svg { width: 100%; height: 100%; object-fit: cover; }
+.game-library .game-card-body { display: flex; flex: 1; flex-direction: column; padding: clamp(1.35rem, 2.4vw, 2rem); }
+.game-library .feature-list { grid-template-columns: 1fr; gap: .8rem; margin: 1rem 0; }
+.game-library .game-actions { margin-top: auto; padding-top: 1rem; }
+.game-library .game-meta { margin-top: 1rem; }
+.game-card-rise { background: #fffdf7; }
+.rise-card-art { position: relative; overflow: hidden; display: grid; place-items: center; background: radial-gradient(circle at 80% 20%,#f7d980,transparent 35%),linear-gradient(145deg,#b6d39a,#e6f0c6 48%,#b7dcae); }
+.rise-art-board { width: min(76%,300px); height: 205px; padding: 10px; display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; position: relative; transform: rotate(-5deg); border: 7px solid #789a60; border-radius: 14px; background: #fff9df; box-shadow: 0 20px 40px #1c3c2550; }
+.rise-art-board span { display: grid; place-items: center; border-radius: 5px; background: #d9eabf; color: #254a32; font-size: .9rem; font-weight: 800; }
+.rise-art-board span:nth-child(3n) { background: #ffe5a1; }
+.rise-art-board .ladder-mark,.rise-art-board .snake-mark { font-size: .61rem; letter-spacing: .04em; }
+.rise-art-board .ladder-mark { background: #b9d9ea; color: #153e5d; }
+.rise-art-board .snake-mark { background: #f2b79f; color: #672e23; }
+.rise-art-board b { position: absolute; right: -15px; top: -19px; padding: .3rem .6rem; border-radius: 8px; background: #e8663d; color: white; transform: rotate(8deg); }
+.rise-art-die { position: absolute; right: 10%; bottom: 12%; display: grid; place-items: center; width: 52px; height: 52px; border: 2px solid #fff; border-radius: 13px; color: #392500; background: var(--amber); box-shadow: 0 8px 18px #173b2c55; font: 2.6rem/1 Georgia,serif; transform: rotate(12deg); }
 
 .game-card {
   display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
@@ -280,8 +322,10 @@ h2 { font-size: clamp(2.1rem, 4.6vw, 3.1rem); margin: 0; }
 @media (max-width: 980px) {
   .hero-grid { grid-template-columns: 1fr; }
   .hero-art { max-width: 640px; }
+  .game-sampler { width: 100%; min-height: 390px; }
   .art-frame { transform: none; }
   .game-card { grid-template-columns: 1fr; }
+  .game-library { grid-template-columns: 1fr; max-width: 760px; }
   .game-card-art { min-height: 250px; }
   .game-card-thumb { min-height: 0; }
   .game-card-thumb svg { aspect-ratio: 640 / 380; }
@@ -319,6 +363,12 @@ h2 { font-size: clamp(2.1rem, 4.6vw, 3.1rem); margin: 0; }
 @media (max-width: 520px) {
   body { font-size: 1.06rem; }
   .wrap { width: min(1180px, 100% - 1.8rem); }
+  .game-sampler { min-height: 330px; }
+  .sampler-card { min-height: 190px; width: 64%; padding: 1rem; font-size: 1.25rem; }
+  .sampler-symbol, .sampler-board { height: 95px; }
+  .sampler-symbol { font-size: 4rem; }
+  .sampler-die { width: 48px; height: 48px; font-size: 2.1rem; }
+  .game-library .game-card-art, .game-library .rise-card-art { height: 220px; min-height: 220px; }
   .hero-actions .btn { width: 100%; }
   .game-actions .btn { width: 100%; }
 }

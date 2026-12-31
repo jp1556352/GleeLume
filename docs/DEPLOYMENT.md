@@ -32,7 +32,7 @@ The project has two parts with different hosting needs:
 
 | Part | Files | Hosting need |
 | --- | --- | --- |
-| Static front end (hub, TV host app, phone controller) | `index.html`, `hub.css`, `hub.js`, `assets/`, `favicon.ico`, `mystery/`, `shared/` | Any static host, including GitHub Pages. |
+| Static front end (hub, TV host app, phone controllers) | `index.html`, `hub.css`, `hub.js`, `clue-and-seek/`, `Rise_and_Roll`, `assets/`, `favicon.ico`, `mystery/`, `rise-roll/`, `shared/` | Any static host, including GitHub Pages. |
 | Authoritative game server | `server/` (+ `shared/` and the static files it also serves) | **Node.js 22+ (tested on 26), WebSocket support, a public HTTPS URL and persistent disk.** |
 
 **A static host alone cannot run a game.** The TV and phones need the WebSocket
@@ -40,6 +40,13 @@ endpoint at `/ws` for live state, private hands, reconnect and save/resume. GitH
 Pages has no server-side runtime, so a public multiplayer deployment needs a Node
 host for the backend (Option A or Option B below). Everything works fully on a
 local machine or LAN with no hosting at all (see the README).
+
+Rise & Roll uses the same `/ws` endpoint, with separate game-session IDs and one
+shared-phone pairing per game. Its host can reconnect after a browser refresh
+while the in-memory session remains live. Rise & Roll sessions expire after 15
+minutes and do not survive a server restart; persistent disk and Supabase storage
+currently apply to Clue & Seek only. The Rise & Roll QR link points to
+`/rise-roll/controller.html` on the configured game server.
 
 ---
 
@@ -49,7 +56,7 @@ local machine or LAN with no hosting at all (see the README).
 | --- | --- | --- |
 | `PORT` | `8080` | TCP port to listen on (most platforms set this for you). |
 | `HOST` | `0.0.0.0` | Interface to bind. Use `127.0.0.1` when a local reverse proxy terminates TLS. |
-| `PUBLIC_BASE_URL` | *(empty)* | The public origin players use, e.g. `https://gleelume.example.org`. Used to build the QR / invite links (`${PUBLIC_BASE_URL}/clue-and-seek/controller.html#join=…`). If empty, the server guesses from the request's Host header or its LAN IP, which is fine locally but **must be set in production**. No trailing slash. |
+| `PUBLIC_BASE_URL` | *(empty)* | The public origin players use, e.g. `https://gleelume.example.org`. Used to build controller QR links for Clue & Seek and Rise & Roll. If empty, the server guesses from the request's Host header or its LAN IP, which is fine locally but **must be set in production**. No trailing slash. |
 | `DATA_DIR` | `server/data` | Where saved games are written (`<DATA_DIR>/games/<gameId>.json`). Point it at a persistent disk in production. |
 | `AI_STEP_MS` | `1200` | Pause between automated AI actions, in milliseconds. Lower values make AI turns faster. |
 
@@ -164,16 +171,18 @@ copy must be told where it is.
    ```
 
    With an empty setting, github.io shows a missing-server notice. Other hosts use their own origin (same-origin `/ws`
-   and `/clue-and-seek/controller.html`). When it is set, the TV and controllers open the
+   and `/mystery/controller.html`). When it is set, the TV and controllers open the
    WebSocket at `${gameServerUrl}/ws` and invite links use the server's
    `PUBLIC_BASE_URL`.
 3. Select **Settings → Pages → GitHub Actions**. Run the Pages workflow on
    main after configuring the variable. Verify the artifact locally with
    `node --test tools/pages.test.mjs`.
 4. The hub is then at `https://<owner>.github.io/GleeLume/` and the game at
-   `https://<owner>.github.io/GleeLume/clue-and-seek/`. Because all paths in the site are
-   relative (`../assets/…`, `../shared/…`, `clue-and-seek/`), the same files work at the
-   domain root (backend) and under the `/GleeLume/` sub-path (Pages).
+   `https://<owner>.github.io/GleeLume/Rise_and_Roll`. Clue & Seek is at
+   `https://<owner>.github.io/GleeLume/clue-and-seek/`. Rise & Roll has an
+   extensionless Pages entry file that points at the existing game assets.
+   Because game assets remain in their original folders, paths still work under
+   both the domain root and the `/GleeLume/` project sub-path.
 
 Notes:
 
@@ -237,7 +246,3 @@ Notes:
   `PUBLIC_BASE_URL`; then either serve everything from that host (Option A)
   or point `mystery/js/config.js` at it for the Pages copy (Option B).
 
-
-### Clue & Seek public route
-
-The canonical host URL is `/clue-and-seek/`, and the controller is `/clue-and-seek/controller.html`. The Node server maps the branded route to the existing source folder; the Pages assembler copies the same source files to the branded route. Legacy host and controller URLs under `/mystery/` redirect to the new route, retaining query strings and client-side fragments such as `#rules` or `#join=…`. Old asset URLs remain available. No game IDs, credentials, WebSocket paths or save records change.

@@ -6,6 +6,7 @@
   "description": "Development tools: browser end-to-end tests, accessibility checks and report builder",
   "scripts": {
     "e2e": "node e2e.mjs",
+    "rise-roll:e2e": "node rise-roll.e2e.mjs",
     "report": "node build-report.mjs"
   },
   "dependencies": {

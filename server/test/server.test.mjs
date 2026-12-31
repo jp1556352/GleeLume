@@ -174,12 +174,14 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       ['/assets/fonts.css', 'text/css'],
       ['/mystery/vendor/qrcode.mjs', 'text/javascript'],
       ['/clue-and-seek/vendor/qrcode.mjs', 'text/javascript'],
+      ['/Rise_and_Roll', 'text/html'],
     ]) {
       const r = await fetch(`${s.base}${url}`);
       assert.equal(r.status, 200, url);
       assert.ok(r.headers.get('content-type').startsWith(type), `${url} type ${r.headers.get('content-type')}`);
       const body = await r.text();
       assert.ok(body.length > 100);
+      if (url === '/Rise_and_Roll') assert.match(body, /<base href="\.\/rise-roll\/">/);
     }
     const page = await fetch(`${s.base}/shared/content.mjs`);
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff');

@@ -8,9 +8,7 @@ function setHtml(id, html) {
 
 setHtml('brand-mark', logoMarkSVG(42));
 setHtml('footer-mark', logoMarkSVG(36));
-setHtml('hero-art', coverArtSVG({ label: 'Wrenfield Hall at night, with a glowing lantern and a wren on a branch' }));
 setHtml('featured-thumb', coverArtSVG({ label: 'Wrenfield Hall at night' }));
-setHtml('hero-play-icon', icon('play', 22));
 
 for (const holder of document.querySelectorAll('.fi[data-icon]')) {
   holder.innerHTML = icon(holder.dataset.icon, 22);

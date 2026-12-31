@@ -773,8 +773,8 @@ async function main() {
     // =======================================================================
     section('11. Proven answers: notebook shortcut and triple picker');
     // =======================================================================
-    const rec2 = app.service.createGame({ teamCount: 6, humanCount: 1, diceCount: 1, disappearanceMode: 'single', redistribution: true }, { baseUrl: base });
-    app.service.hostStart(rec2.game.id, rec2.hostToken);
+    const rec2 = await app.service.createGame({ teamCount: 6, humanCount: 1, diceCount: 1, disappearanceMode: 'single', redistribution: true }, { baseUrl: base });
+    await app.service.hostStart(rec2.game.id, rec2.hostToken);
     const g2 = rec2.game;
     const sol2 = g2.solution[0];
     const human2 = g2.teams[0];

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153849"><title>Rise &amp; Roll | GleeLume</title>
+  <link rel="stylesheet" href="../assets/fonts.css"><link rel="stylesheet" href="style.css">
+  <script src="../mystery/js/config.js"></script>
+  <script type="module" src="host.js"></script>
+</head>
+<body>
+  <header><a href="../" aria-label="Back to GleeLume hub">← GleeLume</a><span>RISE &amp; ROLL</span><a href="#rules">How to play</a></header>
+  <main>
+    <section id="setup" class="panel setup">
+      <p class="eyebrow">A shared board game</p><h1>Rise &amp; Roll</h1><p class="lede">Roll the dice, climb the ladders and race to the finish!</p>
+      <p>GleeLume’s adaptation of the traditional game of Snakes and Ladders.</p>
+      <form id="setup-form">
+        <label>Teams <select name="teams"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label>
+        <label>Board size <select name="size"><option>25</option><option selected>50</option><option>75</option><option>100</option></select></label>
+        <label>Board theme <select name="theme"><option value="meadow">Meadow</option><option value="coast">Coast</option><option value="garden">Garden</option><option value="sunrise">Sunrise</option></select></label>
+        <fieldset><legend>Winning condition</legend><label class="inline"><input type="radio" name="winnerMode" value="first" checked> First team to finish ends the game</label><label class="inline"><input type="radio" name="winnerMode" value="all"> Continue until all teams finish</label></fieldset>
+        <fieldset><legend>Finish rule</legend><label class="inline"><input type="checkbox" name="exactRoll"> Require an exact roll to finish</label><p class="hint">With exact roll on, an overshoot leaves the piece where it is. With it off, the piece stops at the final square.</p></fieldset>
+        <fieldset><legend>Optional game modes</legend><p>Classic play is ready. Challenge and power-up rules need staff review before either option can be enabled.</p><label class="inline unavailable"><input type="checkbox" disabled> Bonus challenges (proposed)</label><label class="inline unavailable"><input type="checkbox" disabled> Power-ups (proposed)</label></fieldset>
+        <p class="hint">Each team is a resident and a carer playing together. Team names are kept generic.</p>
+        <button class="primary" type="submit">Review settings</button>
+        <p id="connection-message" class="notice" role="status" hidden></p>
+      </form>
+      <div id="review" hidden><h2>Game settings</h2><ul id="summary"></ul><button class="primary" id="create">Create game and show phone QR</button><button class="secondary" id="edit">Change settings</button></div>
+    </section>
+    <section id="game" hidden>
+      <div class="game-head"><div><p class="eyebrow">GleeLume · Rise &amp; Roll</p><h1 id="turn">Waiting to start</h1><p id="message" aria-live="polite"></p></div><button class="primary roll" id="host-roll" hidden>Roll the die</button></div>
+      <div class="layout"><div><div id="board" class="board" aria-label="Numbered game board"></div><div id="jumps" class="jumps" aria-label="Ladders and snakes"></div></div>
+        <aside><section class="card"><h2>Team progress</h2><ol id="teams"></ol></section><section class="card pairing"><h2>Shared phone</h2><p id="connection">Waiting for the one shared phone to connect</p><div id="qr"></div><p id="phone-link" class="hint"></p></section><section class="card"><h2>Latest roll</h2><p id="dice" class="die">—</p></section></aside>
+      </div>
+    </section>
+    <section id="rules" class="panel"><p class="eyebrow">Quick rules</p><h2>Play together</h2><ol><li>One resident and one carer make up each team. Pass the same phone to the active team.</li><li>Shake it gently once to roll, or use the large screen button.</li><li>Land at the foot of a ladder to climb. Land on a snake to slide down.</li><li>Reach the final square to finish. Exact-roll overshoots leave the piece in place.</li></ol><p class="notice">Trademark clearance for “Rise &amp; Roll” and the game branding must be checked before commercial release.</p></section>
+  </main><footer>Original GleeLume artwork and design · <a href="../">Return to the GleeLume hub</a></footer>
+</body></html>
