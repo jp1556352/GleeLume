@@ -6,7 +6,7 @@
   "description": "Authoritative WebSocket game server and static host for GleeLume — Clue & Seek",
   "scripts": {
     "start": "node src/server.mjs",
-    "test": "node --test --test-reporter=tap test/engine.test.mjs test/knowledge.test.mjs test/ai.test.mjs test/server.test.mjs test/rise-roll.test.mjs"
+    "test": "node --test --test-reporter=tap test/engine.test.mjs test/knowledge.test.mjs test/ai.test.mjs test/server.test.mjs test/rise-roll.test.mjs test/walkabout.test.mjs"
   },
   "dependencies": {
     "ws": "^8.23.4"

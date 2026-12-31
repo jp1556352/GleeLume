@@ -44,6 +44,8 @@ test('Pages assembly and static-only mode', () => {
     for (const rel of ['slide-and-solve/index.html', 'slide-and-solve/engine.mjs', 'slide-and-solve/game.mjs', 'slide-and-solve/style.css', ...['games','manor','board','garden','harbour'].map(x=>'slide-and-solve/images/'+x+'.webp')]) assert.ok(fs.existsSync(new URL(rel, site)), rel);
     const hub = fs.readFileSync(new URL('index.html', site), 'utf8');
     assert.match(hub, /href="market-basket\/"/);
+    assert.match(hub, /href="walkabout\/"/);
+    for (const rel of ['index.html', 'controller.html', 'host.js', 'controller.js', 'world.mjs', 'style.css']) assert.ok(fs.existsSync(new URL('walkabout/' + rel, site)), rel);
     assert.match(hub, /src="market-basket\/images\/basket\.webp"/);
     const market = fs.readFileSync(new URL('market-basket/index.html', site), 'utf8');
     assert.match(market, /<script src="game\.js" defer><\/script>/);

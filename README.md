@@ -12,6 +12,7 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | Path | What it is |
 | --- | --- |
 | `index.html`, `hub.css`, `hub.js` | The GleeLume hub page (static). |
+| `walkabout/` | Walkabout map and QR paired phone controller. Walking through the map leads to the four existing games. |
 | `/clue-and-seek/` and `/Rise_and_Roll/` | Public game URLs used by the hub. |
 | `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
 | `rise-roll/` | Rise & Roll communal board, setup and one shared phone motion controller. |
@@ -53,6 +54,22 @@ To let phones on the same Wi-Fi join when the server runs on a laptop, use the
 laptop's LAN address (the server prints it on startup). For remote players or QR
 codes that work anywhere, put the server behind HTTPS and set `PUBLIC_BASE_URL`
 before sharing the lobby — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Walkabout
+
+Open `/walkabout/` on the shared screen and scan its QR code with one phone. The
+phone chooses a virtual direction: mansion (Clue & Seek), shop (Market Basket),
+puzzle room (Slide & Solve), or games room (Rise & Roll). Walk in the same physical
+room or use a treadmill; the phone does not measure physical direction or
+position. Phone motion estimates steps on compatible devices over HTTPS. The
+game screen and phone also offer clearly marked test-step buttons. The game
+screen can pause movement at any point. Once the journey is complete, its
+button opens the existing game. Walkabout sessions are held in server memory
+for 15 minutes after the last activity and do not survive a server restart.
+
+Phone step detection remains experimental and has not been checked on physical
+devices. A supervised care-home pilot should test the intended phone, carrying
+position, walking aids, and treadmill setup before using it for exercise.
 
 Clue & Seek runs with **6–24 team seats**. Seats not taken by phones are played by the
 built-in AI investigators, so a single person can start a six-seat game immediately.

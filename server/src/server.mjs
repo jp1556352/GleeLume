@@ -13,6 +13,7 @@ import { GameService } from './game-service.mjs';
 import { SupabaseStore } from './store.mjs';
 import { buildHostView, buildTeamView } from '../../shared/views.mjs';
 import { RiseRollService } from './rise-roll.mjs';
+import { WalkaboutService } from './walkabout.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,7 +37,7 @@ const MIME = {
 
 // Only these top-level paths are ever served as static files.
 // Everything else (server source, saved data, tools, git metadata) stays private.
-const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'rise-roll', 'slide-and-solve', 'market-basket', 'favicon.ico']);
+const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'rise-roll', 'slide-and-solve', 'market-basket', 'walkabout', 'favicon.ico']);
 const PAGE_ALIASES = new Map([
   ['/Rise_and_Roll', ['rise-roll/index.html', './rise-roll/']],
   ['/Rise_and_Roll/', ['rise-roll/index.html', '../rise-roll/']],
@@ -44,12 +45,13 @@ const PAGE_ALIASES = new Map([
 
 function getLanIp() {
   const nets = os.networkInterfaces();
+  const candidates = [];
   for (const list of Object.values(nets)) {
     for (const ni of list || []) {
-      if (ni.family === 'IPv4' && !ni.internal) return ni.address;
+      if (ni.family === 'IPv4' && !ni.internal) candidates.push(ni.address);
     }
   }
-  return null;
+  return candidates.find(address => address.startsWith('192.168.')) || candidates[0] || null;
 }
 
 function securityHeaders(res) {
@@ -81,10 +83,19 @@ export function createApp(options = {}) {
     sessionMs: options.sessionMs,
   });
   const riseRoll = new RiseRollService();
+  const walkabout = new WalkaboutService();
 
   const hostSockets = new Map(); // gameId -> Set<ws>
   const teamSockets = new Map(); // gameId -> Map<teamIndex, Set<ws>>
   const risePhoneSockets = new Map(); // one live shared-phone socket per Rise & Roll game
+  const walkPhoneSockets = new Map(); // one phone per Walkabout session
+
+  function broadcastWalk(gameId) {
+    let game;
+    try { game = walkabout.get(gameId); } catch { return; }
+    const view = walkabout.view(game);
+    for (const client of wss.clients) if (client.readyState === 1 && client.meta?.walkGameId === gameId) sendJson(client, { type: 'walk:update', view });
+  }
 
   function presence(gameId) {
     const connected = new Set();
@@ -358,10 +369,14 @@ export function createApp(options = {}) {
   }
 
   wss.on('connection', (ws, req) => {
-      ws.meta = { req, role: null, gameId: null, teamIndex: null, token: null, hostToken: null, alive: true, riseRole: null, riseGameId: null, riseControllerId: null };
+      ws.meta = { req, role: null, gameId: null, teamIndex: null, token: null, hostToken: null, alive: true, riseRole: null, riseGameId: null, riseControllerId: null, walkRole: null, walkGameId: null };
     ws.on('pong', () => { ws.meta.alive = true; });
     ws.on('error', () => {});
     ws.on('close', () => {
+      if (ws.meta.walkRole === 'phone') {
+        if (walkPhoneSockets.get(ws.meta.walkGameId) === ws) walkPhoneSockets.delete(ws.meta.walkGameId);
+        try { const game = walkabout.get(ws.meta.walkGameId); game.phoneConnected = false; broadcastWalk(game.gameId); } catch { /* expired */ }
+      }
       if (ws.meta.riseRole === 'phone') {
         if (risePhoneSockets.get(ws.meta.riseGameId) === ws) risePhoneSockets.delete(ws.meta.riseGameId);
         const game = riseRoll.games.get(ws.meta.riseGameId);
@@ -410,6 +425,42 @@ export function createApp(options = {}) {
       case 'ping':
         sendJson(ws, { type: 'pong', reqId });
         return;
+
+      case 'walk:create': {
+        if (ws.meta.walkRole) return sendError(ws, reqId, 'ALREADY_JOINED', 'Already in a Walkabout session.');
+        const game = walkabout.create();
+        ws.meta.walkRole = 'host'; ws.meta.walkGameId = game.gameId;
+        sendJson(ws, { type: 'walk:created', reqId, view: walkabout.view(game), hostToken: game.hostToken, pairUrl: `${baseUrlFor(ws)}/walkabout/controller.html#join=${game.pairToken}` }); return;
+      }
+      case 'walk:resume': {
+        const game = walkabout.host(msg.gameId, msg.hostToken);
+        ws.meta.walkRole = 'host'; ws.meta.walkGameId = game.gameId;
+        sendJson(ws, { type: 'walk:resumed', reqId, view: walkabout.view(game), pairUrl: `${baseUrlFor(ws)}/walkabout/controller.html#join=${game.pairToken}` }); return;
+      }
+      case 'walk:pair': {
+        const game = walkabout.pair(msg.token);
+        const current = walkPhoneSockets.get(game.gameId);
+        if (current && current !== ws && current.readyState === 1) return sendError(ws, reqId, 'PHONE_ALREADY_PAIRED', 'A phone is already connected.');
+        ws.meta.walkRole = 'phone'; ws.meta.walkGameId = game.gameId;
+        walkPhoneSockets.set(game.gameId, ws); game.phoneConnected = true;
+        sendJson(ws, { type: 'walk:paired', reqId, view: walkabout.view(game) }); broadcastWalk(game.gameId); return;
+      }
+      case 'walk:choose': {
+        if (!['host', 'phone'].includes(ws.meta.walkRole)) return sendError(ws, reqId, 'NOT_AUTHENTICATED', 'Join Walkabout first.');
+        const game = walkabout.get(ws.meta.walkGameId);
+        walkabout.choose(game, msg.placeId); broadcastWalk(game.gameId); return;
+      }
+      case 'walk:steps':
+      case 'walk:testSteps': {
+        if ((msg.type === 'walk:steps' && ws.meta.walkRole !== 'phone') || (msg.type === 'walk:testSteps' && ws.meta.walkRole !== 'host')) return sendError(ws, reqId, 'NOT_AUTHENTICATED', 'Join Walkabout first.');
+        const game = walkabout.get(ws.meta.walkGameId);
+        walkabout.steps(game, msg.count); broadcastWalk(game.gameId); return;
+      }
+      case 'walk:pause': {
+        if (ws.meta.walkRole !== 'host') return sendError(ws, reqId, 'NOT_HOST', 'Only the game screen can pause.');
+        const game = walkabout.get(ws.meta.walkGameId);
+        walkabout.pause(game, msg.paused); broadcastWalk(game.gameId); return;
+      }
 
       case 'rise:create': {
         const view = riseRoll.create(msg.config || {});
