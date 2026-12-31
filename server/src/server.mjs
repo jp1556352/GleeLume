@@ -39,6 +39,7 @@ const MIME = {
 const STATIC_ALLOW = new Set(['index.html', 'hub.css', 'hub.js', 'assets', 'mystery', 'shared', 'rise-roll', 'favicon.ico']);
 const PAGE_ALIASES = new Map([
   ['/Rise_and_Roll', ['rise-roll/index.html', './rise-roll/']],
+  ['/Rise_and_Roll/', ['rise-roll/index.html', '../rise-roll/']],
 ]);
 
 function getLanIp() {

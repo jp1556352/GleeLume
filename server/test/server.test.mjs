@@ -175,6 +175,7 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       ['/mystery/vendor/qrcode.mjs', 'text/javascript'],
       ['/clue-and-seek/vendor/qrcode.mjs', 'text/javascript'],
       ['/Rise_and_Roll', 'text/html'],
+      ['/Rise_and_Roll/', 'text/html'],
     ]) {
       const r = await fetch(`${s.base}${url}`);
       assert.equal(r.status, 200, url);
@@ -182,6 +183,7 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       const body = await r.text();
       assert.ok(body.length > 100);
       if (url === '/Rise_and_Roll') assert.match(body, /<base href="\.\/rise-roll\/">/);
+      if (url === '/Rise_and_Roll/') assert.match(body, /<base href="\.\.\/rise-roll\/">/);
     }
     const page = await fetch(`${s.base}/shared/content.mjs`);
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
