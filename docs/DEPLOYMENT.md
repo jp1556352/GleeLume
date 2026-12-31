@@ -178,9 +178,10 @@ copy must be told where it is.
    main after configuring the variable. Verify the artifact locally with
    `node --test tools/pages.test.mjs`.
 4. The hub is then at `https://<owner>.github.io/GleeLume/` and the game at
-   `https://<owner>.github.io/GleeLume/Rise_and_Roll`. Clue & Seek is at
-   `https://<owner>.github.io/GleeLume/clue-and-seek/`. Rise & Roll has an
-   extensionless Pages entry file that points at the existing game assets.
+   `https://<owner>.github.io/GleeLume/Rise_and_Roll/`. Clue & Seek is at
+   `https://<owner>.github.io/GleeLume/clue-and-seek/`. Rise & Roll's URL omits
+   `index.html`; GitHub Pages normalizes its directory URL to a trailing slash.
+   The entry page points at the existing game assets.
    Because game assets remain in their original folders, paths still work under
    both the domain root and the `/GleeLume/` project sub-path.
 

@@ -15,7 +15,7 @@ const OUT = path.join(ROOT, '_site');
 const FILES = ['index.html', 'hub.css', 'hub.js', 'favicon.ico'];
 const DIRS = ['assets', 'mystery', 'shared', 'rise-roll'];
 const PAGE_ALIASES = [
-  ['Rise_and_Roll', 'rise-roll/index.html', './rise-roll/'],
+  ['Rise_and_Roll', 'rise-roll/index.html', '../rise-roll/'],
 ];
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -31,12 +31,14 @@ for (const d of DIRS) {
   });
 }
 
-// Project Pages serves folders with a trailing slash. This extensionless
-// landing file keeps the public Rise & Roll URL exactly /Rise_and_Roll while
-// using the game's normal asset paths.
+// Publish Rise & Roll under its branded directory instead of its source folder.
+// Project Pages adds the directory's trailing slash and serves this index as
+// HTML while keeping the visible URL free of an index.html suffix.
 for (const [alias, source, baseHref] of PAGE_ALIASES) {
   const html = fs.readFileSync(path.join(ROOT, source), 'utf8');
-  fs.writeFileSync(path.join(OUT, alias), html.replace(/<head>/i, `<head>\n  <base href="${baseHref}">`));
+  const aliasDir = path.join(OUT, alias);
+  fs.mkdirSync(aliasDir, { recursive: true });
+  fs.writeFileSync(path.join(aliasDir, 'index.html'), html.replace(/<head>/i, `<head>\n  <base href="${baseHref}">`));
 }
 
 // Optional public Pages setting. Never put secrets into client configuration.
@@ -81,7 +83,7 @@ const required = [
   'mystery/index.html',
   'rise-roll/index.html',
   'rise-roll/controller.html',
-  'Rise_and_Roll',
+  'Rise_and_Roll/index.html',
   'mystery/controller.html',
   'mystery/js/controller.js',
   'mystery/js/play.js',

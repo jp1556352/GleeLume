@@ -24,8 +24,8 @@ test('Pages assembly and static-only mode', () => {
     assert.match(host, /Clue &amp; Seek/);
     assert.match(phone, /Clue &amp; Seek/);
     assert.match(fs.readFileSync(new URL('index.html', site), 'utf8'), /href="clue-and-seek\//);
-    const risePage = fs.readFileSync(new URL('Rise_and_Roll', site), 'utf8');
-    assert.match(risePage, /<base href="\.\/rise-roll\/">/);
+    const risePage = fs.readFileSync(new URL('Rise_and_Roll/index.html', site), 'utf8');
+    assert.match(risePage, /<base href="\.\.\/rise-roll\/">/);
     assert.match(fs.readFileSync(new URL('index.html', site), 'utf8'), /href="Rise_and_Roll"/);
     for (const [legacy, canonical] of [
       ['mystery/?test=one#rules', 'clue-and-seek/?test=one#rules'],
