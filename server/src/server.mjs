@@ -171,10 +171,11 @@ export function createApp(options = {}) {
 
   const httpServer = http.createServer((req, res) => {
     securityHeaders(res);
-    let pathname;
+    let pathname, search;
     try {
       const u = new URL(req.url, 'http://localhost');
       pathname = decodeURIComponent(u.pathname);
+      search = u.search;
     } catch {
       res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Bad request');
@@ -191,6 +192,21 @@ export function createApp(options = {}) {
       res.end(JSON.stringify({ ok: healthy, storage: store ? 'durable' : 'local', service: 'gleelume-wrenfield', games: service.records.size, time: new Date().toISOString() }));
       return;
     }
+    // Public branded route; keep legacy asset paths and QR/host bookmarks working.
+    // A fragment (including a join token or #rules) stays client-side and browsers
+    // inherit it across an HTTP redirect without a replacement fragment.
+    let destination;
+    if (pathname === '/mystery' || pathname === '/mystery/' || pathname === '/mystery/index.html' || pathname === '/clue-and-seek') {
+      destination = '/clue-and-seek/';
+    } else if (pathname === '/mystery/controller.html') {
+      destination = '/clue-and-seek/controller.html';
+    }
+    if (destination) {
+      res.writeHead(302, { Location: destination + search, 'Cache-Control': 'no-store' });
+      res.end();
+      return;
+    }
+    if (pathname.startsWith('/clue-and-seek/')) pathname = '/mystery/' + pathname.slice('/clue-and-seek/'.length);
     let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
     let filePath = path.resolve(rootDir, rel);
     // Resolve directories to index.html (e.g. /mystery/ -> /mystery/index.html)

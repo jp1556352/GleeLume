@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { wsUrl } from '../mystery/js/net.js';
 
 test('Pages assembly and static-only mode', () => {
@@ -10,13 +11,32 @@ test('Pages assembly and static-only mode', () => {
   });
   const site = new URL('../_site/', import.meta.url);
   try {
-    globalThis.location = new URL('https://example.github.io/GleeLume/mystery/');
+    globalThis.location = new URL('https://example.github.io/GleeLume/clue-and-seek/');
     assert.equal(wsUrl(), '');
     assert.throws(() => build('http://example.org'));
     build('https://game.example.org');
-    const config = fs.readFileSync(new URL('mystery/js/config.js', site), 'utf8');
+    const config = fs.readFileSync(new URL('clue-and-seek/js/config.js', site), 'utf8');
     globalThis.window = { GLEELUME_CONFIG: JSON.parse(config.split(' = ')[1].split(';')[0]) };
     assert.equal(wsUrl(), 'wss://game.example.org/ws');
+    assert.equal(config, fs.readFileSync(new URL('mystery/js/config.js', site), 'utf8'));
+    const host = fs.readFileSync(new URL('clue-and-seek/index.html', site), 'utf8');
+    const phone = fs.readFileSync(new URL('clue-and-seek/controller.html', site), 'utf8');
+    assert.match(host, /Clue &amp; Seek/);
+    assert.match(phone, /Clue &amp; Seek/);
+    assert.match(fs.readFileSync(new URL('index.html', site), 'utf8'), /href="clue-and-seek\//);
+    for (const [legacy, canonical] of [
+      ['mystery/?test=one#rules', 'clue-and-seek/?test=one#rules'],
+      ['mystery/index.html#rules', 'clue-and-seek/#rules'],
+      ['mystery/controller.html?test=one#join=abc%2B123', 'clue-and-seek/controller.html?test=one#join=abc%2B123'],
+    ]) {
+      const url = new URL(legacy, 'https://example.github.io/GleeLume/');
+      const file = url.pathname.endsWith('/') ? 'mystery/index.html' : url.pathname.split('/').slice(-2).join('/');
+      const html = fs.readFileSync(new URL(file, site), 'utf8');
+      const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+      let redirected;
+      vm.runInNewContext(script, { URL, window: { location: { href: url.href, search: url.search, hash: url.hash, replace: dest => { redirected = dest; } } } });
+      assert.equal(redirected, new URL(canonical, 'https://example.github.io/GleeLume/').href);
+    }
     for (const dir of ['server', 'tools', '.git']) assert.ok(!fs.existsSync(new URL(dir, site)));
   } finally {
     delete globalThis.location;

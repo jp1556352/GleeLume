@@ -173,6 +173,7 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       ['/shared/content.mjs', 'text/javascript'],
       ['/assets/fonts.css', 'text/css'],
       ['/mystery/vendor/qrcode.mjs', 'text/javascript'],
+      ['/clue-and-seek/vendor/qrcode.mjs', 'text/javascript'],
     ]) {
       const r = await fetch(`${s.base}${url}`);
       assert.equal(r.status, 200, url);
@@ -182,6 +183,25 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
     }
     const page = await fetch(`${s.base}/shared/content.mjs`);
     assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+
+    for (const [oldPath, newPath] of [
+      ['/mystery', '/clue-and-seek/'],
+      ['/mystery/', '/clue-and-seek/'],
+      ['/mystery/index.html?mode=rules', '/clue-and-seek/?mode=rules'],
+      ['/mystery/controller.html?test=1', '/clue-and-seek/controller.html?test=1'],
+      ['/clue-and-seek', '/clue-and-seek/'],
+    ]) {
+      const r = await fetch(s.base + oldPath, { redirect: 'manual' });
+      assert.equal(r.status, 302, oldPath);
+      assert.equal(r.headers.get('location'), newPath);
+      assert.equal(r.headers.get('cache-control'), 'no-store');
+    }
+    for (const url of ['/clue-and-seek/', '/clue-and-seek/controller.html']) {
+      const r = await fetch(s.base + url);
+      assert.equal(r.status, 200);
+      assert.match(r.headers.get('content-type'), /^text\/html/);
+      assert.match(await r.text(), /Clue &amp; Seek/);
+    }
 
     // Private paths are never served.
     const blocked = [
@@ -197,6 +217,8 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       '/%2e%2e/%2e%2e/Windows/win.ini',
       '/shared/nope.mjs',
       '/mystery/does-not-exist.html',
+      '/clue-and-seek/does-not-exist.html',
+      '/clue-and-seek/%2e%2e%2fserver/src/server.mjs',
     ];
     for (const url of blocked) {
       const r = await fetch(`${s.base}${url}`);
@@ -248,7 +270,7 @@ test('WS: host creates lobby, humans get unguessable tokens, AI seats fill, view
     assert.deepEqual(Object.keys(view.joinUrls).sort(), ['t0', 't1']);
     for (const team of view.teams.slice(0, 2)) {
       const url = view.joinUrls[team.id];
-      assert.ok(url.startsWith('https://hall.example/mystery/controller.html#join='));
+      assert.ok(url.startsWith('https://hall.example/clue-and-seek/controller.html#join='));
       const token = new URL(url).hash.slice(6);
       assert.ok(token.length >= 32, 'team token has high entropy');
       assert.notEqual(token, hostToken);
@@ -882,7 +904,7 @@ test('24 phones: one-use pairing, private hands, pause, offline recovery and gua
   const begin = performance.now();
   const phones = await Promise.all(view.teams.map(async team => {
     const url = new URL(view.joinUrls[team.id]);
-    assert.equal(url.pathname, '/GleeLume/mystery/controller.html');
+    assert.equal(url.pathname, '/GleeLume/clue-and-seek/controller.html');
     assert.equal(url.search, '');
     const c = await Client.open(wsUrl);
     const token = url.hash.slice(6);

@@ -244,7 +244,7 @@ async function main() {
     check('hub: document title', /GleeLume/.test(await hub.title()), await hub.title());
     check('hub: hero heading', /GleeLume/.test(await hub.locator('h1').first().innerText()));
     const playLink = hub.locator('a.btn', { hasText: 'Play Clue & Seek' }).first();
-    check('hub: play link points at mystery/', (await playLink.count()) === 1 && (await playLink.getAttribute('href')) === 'mystery/');
+    check('hub: play link points at clue-and-seek/', (await playLink.count()) === 1 && (await playLink.getAttribute('href')) === 'clue-and-seek/');
     check('hub: featured game card present', (await hub.locator('#featured').innerText()).includes('Clue & Seek'));
     await runAxe(hub, 'hub (desktop)');
     await shot(hub, 'hub-desktop.png');
@@ -260,16 +260,22 @@ async function main() {
     // =======================================================================
     await playLink.click();
     await hub.waitForSelector('[data-screen="menu"]:not([hidden]) #btn-new-game');
-    check('hub: play link opens the TV host screen', new URL(hub.url()).pathname === '/mystery/', hub.url());
+    check('hub: play link opens the TV host screen', new URL(hub.url()).pathname === '/clue-and-seek/', hub.url());
     const tvP = await opened({ name: 'tv', viewport: { width: 1920, height: 1080 } });
     tv = tvP.page;
-    await tv.goto(`${base}/mystery/`, { waitUntil: 'networkidle' });
+    await tv.goto(`${base}/clue-and-seek/`, { waitUntil: 'networkidle' });
     await tv.waitForSelector('[data-screen="menu"]:not([hidden])');
     check('TV menu: title', /Clue & Seek/.test(await tv.title()), await tv.title());
     await waitUntil(async () => (await tv.locator('[data-screen="menu"] [data-conn-pill]').first().textContent()).trim() === 'Live', { label: 'TV websocket live', timeout: 8000 });
     check('TV menu: host socket is live', (await tv.locator('[data-screen="menu"] [data-conn-pill]').first().textContent()).trim() === 'Live');
     await runAxe(tv, 'TV menu');
     await shot(tv, 'tv-menu.png');
+
+    // Old entry points redirect without losing client-side fragments.
+    const legacy = await browser.newPage();
+    await legacy.goto(`${base}/mystery/?source=legacy#rules`, { waitUntil: 'domcontentloaded' });
+    check('legacy host route preserves rules fragment', new URL(legacy.url()).pathname === '/clue-and-seek/' && new URL(legacy.url()).search === '?source=legacy' && new URL(legacy.url()).hash === '#rules');
+    await legacy.close();
 
     // Display settings dialog (text size, high contrast, reduced motion)
     await tv.click('[data-screen="menu"] [data-action="open-settings"]');
@@ -301,7 +307,7 @@ async function main() {
 
     // Full-screen rules screen (hash route)
     const rulesP = await opened({ name: 'tv-rules', viewport: { width: 1920, height: 1080 } });
-    await rulesP.page.goto(`${base}/mystery/#rules`, { waitUntil: 'networkidle' });
+    await rulesP.page.goto(`${base}/clue-and-seek/#rules`, { waitUntil: 'networkidle' });
     await rulesP.page.waitForSelector('[data-screen="rules"]:not([hidden])');
     check('TV rules screen: six or more rule sections rendered', (await rulesP.page.locator('#rules-content section').count()) >= 6, `${await rulesP.page.locator('#rules-content section').count()} sections`);
     await runAxe(rulesP.page, 'TV rules screen');
@@ -346,7 +352,7 @@ async function main() {
 
     // Join three phones through the invite URLs shown on the TV.
     const joinUrls = await tv.$$eval('#seats-grid .join-url', (els) => els.map((e) => e.textContent.trim()));
-    check('lobby: invite URLs point at the controller on this server', joinUrls.length === 3 && joinUrls.every((u) => u.startsWith(`${base}/mystery/controller.html#join=`)));
+    check('lobby: invite URLs point at the controller on this server', joinUrls.length === 3 && joinUrls.every((u) => u.startsWith(`${base}/clue-and-seek/controller.html#join=`)));
     for (let i = 0; i < 3; i += 1) {
       const p = await opened({ name: `phone${i}`, viewport: { width: 390, height: 844 }, mobile: true, dsf: 2 });
       await p.page.goto(joinUrls[i], { waitUntil: 'domcontentloaded' });
@@ -405,14 +411,14 @@ async function main() {
 
     // ---- Controller fatal states ----
     const noToken = await opened({ name: 'no-token', viewport: { width: 390, height: 844 }, mobile: true });
-    await noToken.page.goto(`${base}/mystery/controller.html`, { waitUntil: 'domcontentloaded' });
+    await noToken.page.goto(`${base}/clue-and-seek/controller.html`, { waitUntil: 'domcontentloaded' });
     await noToken.page.waitForSelector('[data-cscreen="error"]:not([hidden])');
     check('controller: opening without a team link explains how to join', /QR code/i.test(await noToken.page.textContent('#error-title')), await noToken.page.textContent('#error-title'));
     await runAxe(noToken.page, 'controller error screen (no token)');
     await shot(noToken.page, 'controller-error-no-token.png', { fullPage: true });
     await noToken.ctx.close();
     const badToken = await opened({ name: 'bad-token', viewport: { width: 390, height: 844 }, mobile: true });
-    await badToken.page.goto(`${base}/mystery/controller.html#join=this-is-not-a-real-team-token-000`, { waitUntil: 'domcontentloaded' });
+    await badToken.page.goto(`${base}/clue-and-seek/controller.html#join=this-is-not-a-real-team-token-000`, { waitUntil: 'domcontentloaded' });
     await badToken.page.waitForSelector('[data-cscreen="error"]:not([hidden])', { timeout: 10000 });
     check('controller: an unknown team link is rejected with a clear error', /isn't active/i.test(await badToken.page.textContent('#error-title')), await badToken.page.textContent('#error-title'));
     check('controller: unknown link token is not kept', await badToken.page.evaluate(() => localStorage.getItem('gleelume.controller.v1') === null));
@@ -586,7 +592,7 @@ async function main() {
     await phones[1].page.goto('about:blank');
     await waitUntil(() => tv.locator('.team-row').filter({ hasText: 'Cocoa Club' }).innerText().then(text => text.includes('offline')), { label: 'TV presence without an action' });
     check('TV shows disconnection before next move', true);
-    await phones[1].page.goto(base + '/mystery/controller.html', { waitUntil: 'domcontentloaded' });
+    await phones[1].page.goto(base + '/clue-and-seek/controller.html', { waitUntil: 'domcontentloaded' });
     await phones[1].page.waitForSelector('[data-cscreen="game"]:not([hidden])');
     await phones[1].page.reload({ waitUntil: 'domcontentloaded' });
     await phones[1].page.waitForSelector('[data-cscreen="game"]:not([hidden])', { timeout: 12000 });
@@ -783,7 +789,7 @@ async function main() {
     const k2 = deriveKnowledge(g2, human2);
     check('proven answers: seeded team proves exactly one triple', k2.certainTriples.length === 1 && k2.certainTriples[0].missing === sol2.missing && k2.certainTriples[0].room === sol2.room && k2.certainTriples[0].culprit === sol2.culprit, JSON.stringify(k2.certainTriples));
     const ph2 = await opened({ name: 'phone-proven', viewport: { width: 390, height: 844 }, mobile: true, dsf: 2 });
-    await ph2.page.goto(`${base}/mystery/controller.html#join=${rec2.teamTokens[human2.id]}`, { waitUntil: 'domcontentloaded' });
+    await ph2.page.goto(`${base}/clue-and-seek/controller.html#join=${rec2.teamTokens[human2.id]}`, { waitUntil: 'domcontentloaded' });
     await ph2.page.waitForSelector('[data-cscreen="game"]:not([hidden])', { timeout: 12000 });
     await ph2.page.waitForSelector('#panel-turn [data-action="roll"]');
     await ph2.page.click('#tab-notes');

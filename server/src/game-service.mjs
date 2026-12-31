@@ -240,7 +240,7 @@ export class GameService {
     for (const team of rec.game.teams) {
       if (team.isAI) continue;
       const token = rec.teamTokens[team.id];
-      if (token && !rec.game.paired[team.id]) out[team.id] = `${base}/mystery/controller.html#join=${encodeURIComponent(token)}`;
+      if (token && !rec.game.paired[team.id]) out[team.id] = `${base}/clue-and-seek/controller.html#join=${encodeURIComponent(token)}`;
     }
     return out;
   }

@@ -12,7 +12,7 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | Path | What it is |
 | --- | --- |
 | `index.html`, `hub.css`, `hub.js` | The GleeLume hub page (static). |
-| `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
+| `mystery/` | Source files for the TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
 | `shared/` | Pure ES modules used by both the browser and the server: content (rooms, cast, witnesses, questions), rules engine, knowledge derivation, AI and view builders. No personal or hidden data is ever placed in a view sent to the TV. |
 | `server/` | Authoritative Node.js WebSocket server (`server/src/server.mjs`) that hosts the static site, keeps every game's real state, handles reconnect/resume and saves games to disk. |
 | `tools/` | Development tools: browser end-to-end test (`e2e.mjs`), report builder (`build-report.mjs`), favicon generator. Not needed at runtime. |
@@ -34,7 +34,7 @@ npm start         # http://localhost:8080
 1. On the TV / shared screen open <http://localhost:8080/> and choose
    **Play Clue & Seek** → **New game**.
 2. In the lobby, each human seat shows a QR code and a link
-   (`http://localhost:8080/mystery/controller.html#join=…`). Scan it with a phone
+   (`http://localhost:8080/clue-and-seek/controller.html#join=…`). Scan it with a phone
    on the same Wi-Fi, or open the link in another browser tab/window to act as that team.
 3. The host presses **Start the investigation**.
 
@@ -165,3 +165,5 @@ GleeLume. Artwork is drawn in code (CSS/SVG); no third-party game assets are use
 Bundled fonts: **Atkinson Hyperlegible** and **Fraunces** under the SIL Open Font
 License (licence files in `assets/fonts/`). QR code generation uses the vendored
 MIT-licensed `qrcode-generator` (`mystery/vendor/`).
+
+Public game URL: `/clue-and-seek/` (phone: `/clue-and-seek/controller.html`). The source stays in `mystery/`; the old host and phone addresses redirect, preserving query strings and fragments.
