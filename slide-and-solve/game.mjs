@@ -18,7 +18,7 @@ function stopTimer(){if(timerId!==null)clearInterval(timerId);timerId=null;}
 function updateTimer(){if(state?.criterion==='time')$('timer').textContent=format(elapsed());}
 function buildTile(v, index, preview=false){
   const n=state.n, el=document.createElement(preview?'div':'button');
-  el.className='tile';if(!preview)el.type='button';
+  el.className='tile';if(preview)el.setAttribute('role','img');else el.type='button';
   if(v===0){el.classList.add('empty');el.textContent='Empty';}
   else if(state.type==='numbers')el.textContent=v;
   else{el.classList.add('picture');el.style.backgroundImage='url("images/'+state.scene+'.webp")';el.style.backgroundSize=(n*100)+'% '+(n*100)+'%';el.style.backgroundPosition=((v-1)%n/(n-1)*100)+'% '+(Math.floor((v-1)/n)/(n-1)*100)+'%';}
