@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export class FileStore {
   constructor(dataDir) {
@@ -15,12 +16,23 @@ export class FileStore {
     return path.join(this.dir, `${gameId}.json`);
   }
 
-  save(record) {
+  async save(record) {
     const file = this.fileFor(record.game.id);
     const tmp = `${file}.${process.pid}.tmp`;
     const payload = JSON.stringify(serialise(record));
     fs.writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600, flush: true });
-    fs.renameSync(tmp, file);
+    // On Windows a transient sharing lock can prevent replacing the last
+    // save. Retry only this atomic operation. The service awaits it before
+    // publishing a change and still rolls back on persistent failure.
+    for (let attempt = 0; ; attempt++) {
+      try {
+        fs.renameSync(tmp, file);
+        return;
+      } catch (error) {
+        if (process.platform !== 'win32' || error.code !== 'EPERM' || attempt >= 5) throw error;
+        await delay(10 * 2 ** attempt);
+      }
+    }
   }
 
   loadAll() {
