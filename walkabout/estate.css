@@ -78,12 +78,18 @@ input[type=checkbox] {width:27px;height:27px}
 select {background:white;color:var(--navy);border:1px solid var(--navy);padding:6px;border-radius:8px}
 .mapContents {display:grid;grid-template-columns:1.2fr 1fr;gap:18px;align-items:center}
 #map {display:block;width:100%;background:#bed4a5;border-radius:20px}
-.places {display:grid;gap:7px}
-.places button {justify-content:start;min-height:44px;background:white}
+.places {display:grid;gap:6px}
+.places button {justify-content:start;min-height:44px;background:white;padding-block:6px;text-align:left}
 .places button:hover {background:#ffe8ac}
 .places span {display:grid;place-items:center;background:var(--navy);color:white;min-width:28px;height:28px;border-radius:50%;font-size:17px}
 #link {font-size:.83rem;overflow-wrap:anywhere}
 #qr {text-align:center}
+#phoneSetup {margin-bottom:1rem}
+#phoneSetup[open] {padding:0 12px 12px}
+#phoneSetup p {margin:12px 0 0}
+#map [data-marker] {cursor:pointer}
+#map [data-marker]:hover circle {fill:#285598}
+#here {pointer-events:none}
 @media(max-width:850px),(max-height:530px){
   nav button span,#instructions,.branding>span {display:none}
   nav button {padding:9px}
@@ -95,7 +101,7 @@ select {background:white;color:var(--navy);border:1px solid var(--navy);padding:
 }
 @media(max-width:650px) {
   .mapContents {grid-template-columns:1fr}
-  #map {max-height:35dvh}
+  #map {max-height:29dvh}
   .places {grid-template-columns:1fr 1fr}
   .places button {padding:5px;font-size:17px}
   dialog {padding:0 14px 18px}

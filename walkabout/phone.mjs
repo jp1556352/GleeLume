@@ -8,7 +8,16 @@ const $=id=>document.getElementById(id);
 export function pairing(nav,notice) {
   let socket,view,pairURL,enabled=false,timer,paused=false;
   const send=data=>{if(socket?.readyState===1) socket.send(JSON.stringify(data));};
+  for(const place of destinations) {
+    const choice=document.createElement('button');
+    choice.textContent=place.name;
+    choice.onclick=()=>send({type:'walk:choose',placeId:place.id});
+    $('routes').append(choice);
+  }
+  $('testOne').onclick=()=>send({type:'walk:testSteps',count:1});
+  $('testTen').onclick=()=>send({type:'walk:testSteps',count:10});
   function render() {
+    $('phoneSetup').hidden=!view;
     $('qr').innerHTML=pairURL?qrSvg(pairURL,{size:210,label:'Scan to connect the Walkabout phone'}):'';
     $('link').textContent=pairURL||'';
     $('disconnect').hidden=!socket;
@@ -26,11 +35,13 @@ export function pairing(nav,notice) {
     const ws=socket=new WebSocket(url);
     render();
     ws.onopen=()=>{
+      if(ws!==socket) return;
       let saved;
       try{saved=JSON.parse(sessionStorage.getItem('walkaboutHost'));}catch{}
       send(saved?.gameId&&saved.hostToken?{type:'walk:resume',gameId:saved.gameId,hostToken:saved.hostToken}:{type:'walk:create'});
     };
     ws.onmessage=event=>{
+      if(ws!==socket) return;
       const message=JSON.parse(event.data);
       if(message.type==='error') {
         if(message.code==='INVALID_TOKEN') {
@@ -52,6 +63,8 @@ export function pairing(nav,notice) {
       if(!view) return;
       if(old?.phoneConnected!==view.phoneConnected || message.pairUrl) render();
       const place=destinations.find(s=>s.id===view.placeId);
+      $('routeStatus').textContent=place?place.name+' · '+view.progress+' of '+place.steps+' steps':'Choose a path first.';
+      $('testOne').disabled=$('testTen').disabled=!place||view.arrived||view.paused;
       if(place && (!old||view.placeId!==old.placeId||old.progress!==view.progress)) {
         nav.phone(place,view.progress);
         notice(place.name+' · '+view.progress+' of '+place.steps+' phone steps');

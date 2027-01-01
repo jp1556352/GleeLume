@@ -219,7 +219,7 @@ export function createApp(options = {}) {
       destination = '/clue-and-seek/';
     } else if (pathname === '/mystery/controller.html') {
       destination = '/clue-and-seek/controller.html';
-    } else if (pathname === '/slide-and-solve' || pathname === '/market-basket') {
+    } else if (pathname === '/slide-and-solve' || pathname === '/market-basket' || pathname === '/walkabout') {
       destination = pathname + '/';
     }
     if (destination) {

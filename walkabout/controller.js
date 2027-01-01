@@ -1,8 +1,12 @@
 import { destinations } from './world.mjs';
 
 const $ = id => document.getElementById(id);
-const token = new URLSearchParams(location.hash.slice(1)).get('join');
-if (token) history.replaceState(null, "", location.pathname + location.search);
+let token = new URLSearchParams(location.hash.slice(1)).get('join');
+if (token) history.replaceState(null, '', location.pathname + location.search);
+try {
+  if (token) sessionStorage.setItem('walkaboutPhone',token);
+  else token = sessionStorage.getItem('walkaboutPhone');
+} catch { /* Pairing still works for the lifetime of the open page. */ }
 const backend = window.GLEELUME_CONFIG?.gameServerUrl || location.origin;
 let socket, paired = false, tracking = false, baseline = null, lastStep = 0, lastMotion = 0;
 

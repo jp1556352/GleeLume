@@ -22,7 +22,7 @@ export class WalkaboutService {
   pair(pairToken) { const id = this.pairs.get(pairToken); if (!id) throw Object.assign(new Error('Phone link is invalid.'), { name: 'GameError', code: 'INVALID_TOKEN' }); return this.get(id); }
   choose(game, placeId) {
     if (!destinations.some(place => place.id === placeId)) throw Object.assign(new Error('Choose a place shown on the map.'), { name: 'GameError', code: 'BAD_PLACE' });
-    game.placeId = placeId; game.progress = 0; game.paused = false; game.arrived = false; return this.view(game);
+    game.placeId = placeId; game.progress = 0; game.arrived = false; return this.view(game);
   }
   steps(game, count) {
     if (!Number.isInteger(count) || count < 1 || count > 10) throw Object.assign(new Error('Invalid step count.'), { name: 'GameError', code: 'BAD_STEPS' });

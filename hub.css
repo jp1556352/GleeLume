@@ -201,7 +201,7 @@ h2 { font-size: clamp(2.1rem, 4.6vw, 3.1rem); margin: 0; }
 .game-library { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.5rem; align-items: stretch; }
 .game-library .game-card { display: flex; flex-direction: column; min-width: 0; }
 .game-library .game-card-art, .game-library .rise-card-art { min-height: 260px; height: 260px; padding: 1.15rem; }
-.walkabout-card-art{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 50%,#b6d8b3 0 17%,transparent 18%),#e4f0df;color:#285c43}.walkabout-path{position:absolute;inset:15% 12%;border:5px dashed #99bf98;border-radius:45%}.walkabout-place{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;width:82px;height:65px;background:#fffdf7;border-radius:16px;box-shadow:0 5px 18px #285c4324;font-size:27px}.walkabout-place small{font:700 12px 'Atkinson Hyperlegible',sans-serif}.walkabout-mansion{top:13%;left:15%}.walkabout-shop{top:13%;right:15%}.walkabout-puzzle{bottom:12%;left:15%}.walkabout-games{bottom:12%;right:15%}.walkabout-walker{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:70px;height:70px;border-radius:50%;background:#367b58;color:white;font-size:38px}
+.walkabout-card-art { background:#bed4a5; }
 .game-library .game-card-thumb { min-height: 0; }
 .game-library .game-card-thumb svg { width: 100%; height: 100%; object-fit: cover; }
 .game-library .game-card-body { display: flex; flex: 1; flex-direction: column; padding: clamp(1.35rem, 2.4vw, 2rem); }
@@ -376,5 +376,5 @@ h2 { font-size: clamp(2.1rem, 4.6vw, 3.1rem); margin: 0; }
 
 .slide-card-art { background:#d7e9f7; }
 .market-card-art { background:#eee2cf; }
-.slide-card-art, .market-card-art { overflow:hidden; }
-.slide-card-art img, .market-card-art img { width:100%;height:100%;object-fit:cover;border-radius:16px; }
+.slide-card-art, .market-card-art, .walkabout-card-art { overflow:hidden; }
+.slide-card-art img, .market-card-art img, .walkabout-card-art img { width:100%;height:100%;object-fit:cover;border-radius:16px; }

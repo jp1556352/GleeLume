@@ -178,6 +178,9 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       ['/Rise_and_Roll/', 'text/html'],
       ['/slide-and-solve/', 'text/html'],
       ['/slide-and-solve/images/games.webp', 'image/webp'],
+      ['/walkabout/', 'text/html'],
+      ['/walkabout/vendor/three.mjs', 'text/javascript'],
+      ['/walkabout/textures/brick_wall_001-Diffuse.jpg', 'image/jpeg'],
       ['/market-basket/', 'text/html'],
       ['/market-basket/style.css', 'text/css'],
       ['/market-basket/game.js', 'text/javascript'],
@@ -202,6 +205,7 @@ test('HTTP: health, static allow-list, traversal protection, headers and methods
       ['/mystery/controller.html?test=1', '/clue-and-seek/controller.html?test=1'],
       ['/clue-and-seek', '/clue-and-seek/'],
       ['/slide-and-solve?test=1', '/slide-and-solve/?test=1'],
+      ['/walkabout?test=1', '/walkabout/?test=1'],
       ['/market-basket?test=1', '/market-basket/?test=1'],
     ]) {
       const r = await fetch(s.base + oldPath, { redirect: 'manual' });

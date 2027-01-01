@@ -53,3 +53,16 @@ test('Walkabout pairs a phone and relays directions and steps through WebSocket'
     assert.equal((await next).view.paused, true);
   } finally { host.terminate(); phone.terminate(); await app.close(); }
 });
+
+test('changing the phone destination respects the host pause',()=>{
+  const service=new WalkaboutService();
+  const game=service.create();
+  service.pause(game,true);
+  service.choose(game,'shop');
+  service.steps(game,5);
+  assert.equal(game.paused,true);
+  assert.equal(game.progress,0);
+  service.pause(game,false);
+  service.steps(game,5);
+  assert.equal(game.progress,5);
+});

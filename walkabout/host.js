@@ -58,8 +58,8 @@ function start() {
   const drawMap=map(travel);
   const prefs=preferences(settings,()=>{
     document.body.classList.toggle('reduced',settings.reduced);
-    $('pad').hidden=!(settings.touch||matchMedia('(any-pointer: coarse)').matches);
-    $('showPad').textContent=settings.touch?'Hide extra walking buttons':'Show walking buttons';
+    $('pad').hidden=!settings.touch;
+    $('showPad').textContent=settings.touch?'Hide walking buttons':'Show walking buttons';
     $('sound').innerHTML=icon(settings.mute?'mute':'audio');
     $('sound').title=$('sound').ariaLabel=settings.mute?'Turn sound on':'Mute sound';
   });

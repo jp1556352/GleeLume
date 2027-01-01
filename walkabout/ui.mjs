@@ -1,4 +1,4 @@
-import {landmarks} from './world.mjs';
+import {destinations,landmarks} from './world.mjs';
 import {walks} from './grounds.mjs';
 import {options,presets,ranges,defaults,save} from './settings.mjs';
 const $=id=>document.getElementById(id);
@@ -29,26 +29,36 @@ export function decorate(){
 }
 
 export function map(travel) {
-  const routes=[...walks,...landmarks.slice(1,5).map(s=>[[0,0],[s.x,s.z]])];
+  const routes=[...walks,...destinations.map(s=>[[0,10],...s.path.map(p=>[p.x,p.z])])];
+  const outlines=destinations.map(({x,z,rotation,scale,width,depth,interior})=>
+    `<rect transform="translate(${x} ${z}) rotate(${-rotation*180/Math.PI}) scale(${scale})"
+      x="${-width/2}" y="${-depth/2}" width="${width}" height="${depth}" fill="${interior?'#6e5649':'#cb9152'}"/>`
+  ).join('');
   let svg='<path fill="#99bc83" d="M-82 18Q-38 11-24 40T-66 78H-82Z M-70-57h33v41h-33Z"/>'+
     '<g fill="#77b5c8"><ellipse cx="53" cy="25" rx="14" ry="10"/><ellipse cx="46" cy="-30" rx="8" ry="7"/></g>'+
     '<g fill="none" stroke="#fff0c9" stroke-width="3" stroke-linejoin="round">'+
     routes.map(r=>'<polyline points="'+r.map(([x,z])=>x+','+z).join(' ')+'"/>').join('')+
     '<path d="M53 13V37 M-8-8H8V8H-8Z"/></g>'+
-    '<g fill="#6e5649"><rect x="-16" y="-42" width="32" height="18"/><rect x="-37" y="-8" width="14" height="16"/>'+
-    '<rect x="22" y="-9" width="16" height="18"/><rect fill="#cb9152" x="-11" y="23" width="22" height="22"/></g>'+
+    outlines+
     '<path d="M70-64l3-10 3 10-3-2Z" fill="#13233a"/><text font-size="7" x="70" y="-57">N</text>';
   landmarks.forEach((place,i)=>{
     const {x,z}=i&&place.gameId?place:place.marker;
-    svg+='<g transform="translate('+x+' '+(i?z:0)+')"><circle r="5.9" fill="#14213a"/>'+
+    const labelZ=place.id==='mansion'?z+5:place.id==='gallery'?z-1:z;
+    svg+='<g data-marker="'+i+'" transform="translate('+x+' '+(i?labelZ:0)+')"><circle r="5.9" fill="#14213a"/>'+
       '<text font-size="8" text-anchor="middle" y="2.8" font-weight="700" fill="white">'+(i+1)+'</text></g>';
     const b=document.createElement('button');
     b.innerHTML='<span aria-hidden="true">'+(i+1)+'</span>'+place.name;
     b.dataset.place=place.id;
+    if(place.description) b.title=place.description;
     b.onclick=()=>travel(place);
     $('places').append(b);
   });
   $('map').innerHTML=svg+'<path id="here" d="M0-6 4 4 0 2-4 4Z" stroke="white" stroke-width="1" fill="#bf2830"/>';
+  // The labelled buttons alongside the SVG provide the same choices by keyboard.
+  $('map').onclick=event=>{
+    const target=event.target.closest('[data-marker]');
+    if(target) travel(landmarks[Number(target.dataset.marker)]);
+  };
   return p=>$('here').setAttribute('transform','translate('+p.x+' '+p.z+') rotate('+(-p.yaw*180/Math.PI)+')');
 }
 

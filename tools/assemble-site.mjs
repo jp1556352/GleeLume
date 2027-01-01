@@ -8,6 +8,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { destinations, validate } from '../walkabout/world.mjs';
+import * as models from '../walkabout/attractions/index.mjs';
+import { textureFiles } from '../walkabout/materials.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, '_site');
@@ -75,7 +78,9 @@ for (const [file, target] of [
 }
 
 // Fail the build loudly if the essential entry points are missing.
+validate(destinations, models, id => fs.existsSync(path.join(OUT,'slide-and-solve/images',id+'.webp')));
 const required = [
+  ...textureFiles.map(file=>'walkabout/textures/'+file),
   'index.html',
   'hub.css',
   'hub.js',
@@ -93,6 +98,8 @@ const required = [
   'market-basket/images/produce.webp',
   'market-basket/images/basket.webp',
   'walkabout/index.html',
+  'walkabout/courtyard.jpg',
+  'walkabout/style.css',
   'walkabout/controller.html',
   'walkabout/host.js',
   'walkabout/controller.js',
