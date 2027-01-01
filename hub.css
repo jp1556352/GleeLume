@@ -216,7 +216,7 @@ h2 { font-size: clamp(2.1rem, 4.6vw, 3.1rem); margin: 0; }
 .rise-art-board .ladder-mark,.rise-art-board .snake-mark { font-size: .61rem; letter-spacing: .04em; }
 .rise-art-board .ladder-mark { background: #b9d9ea; color: #153e5d; }
 .rise-art-board .snake-mark { background: #f2b79f; color: #672e23; }
-.rise-art-board b { position: absolute; right: -15px; top: -19px; padding: .3rem .6rem; border-radius: 8px; background: #e8663d; color: white; transform: rotate(8deg); }
+.rise-art-board b { position: absolute; right: -15px; top: -19px; padding: .3rem .6rem; border-radius: 8px; background: #ac4020; color: white; transform: rotate(8deg); }
 .rise-art-die { position: absolute; right: 10%; bottom: 12%; display: grid; place-items: center; width: 52px; height: 52px; border: 2px solid #fff; border-radius: 13px; color: #392500; background: var(--amber); box-shadow: 0 8px 18px #173b2c55; font: 2.6rem/1 Georgia,serif; transform: rotate(12deg); }
 
 .game-card {

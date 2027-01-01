@@ -243,9 +243,9 @@ async function main() {
     await hub.goto(`${base}/`, { waitUntil: 'networkidle' });
     check('hub: document title', /GleeLume/.test(await hub.title()), await hub.title());
     check('hub: hero heading', /GleeLume/.test(await hub.locator('h1').first().innerText()));
-    const playLink = hub.locator('a.btn', { hasText: 'Play Clue & Seek' }).first();
+    const playLink = hub.locator('#games .game-card-mystery a.btn-primary');
     check('hub: play link points at clue-and-seek/', (await playLink.count()) === 1 && (await playLink.getAttribute('href')) === 'clue-and-seek/');
-    check('hub: featured game card present', (await hub.locator('#featured').innerText()).includes('Clue & Seek'));
+    check('hub: featured game card present', (await hub.locator('#games .game-card-mystery').innerText()).includes('Clue & Seek'));
     await runAxe(hub, 'hub (desktop)');
     await shot(hub, 'hub-desktop.png');
 
@@ -375,9 +375,16 @@ async function main() {
     const names = ['The Librarians', 'Cocoa Club', 'Night Owls'];
     for (let i = 0; i < 3; i += 1) {
       const input = tv.locator(`#seats-grid input[data-seat-name="${i}"]`);
+      const field = await input.elementHandle();
       await input.fill(names[i]);
       await input.press('Enter');
-      await waitUntil(() => T(i).name === names[i], { label: `rename seat ${i + 1}` });
+      // Wait for the host to replace the old inputs when it receives the saved view.
+      await tv.waitForFunction(el => !el.isConnected, field);
+      // A server-side mutation precedes durable save and lobby broadcast.
+      // Wait for the paired phone to acknowledge the new view before editing again.
+      await waitUntil(async () => T(i).name === names[i] &&
+        (await phones[i].page.textContent('#lobby-title')).trim() === names[i],
+        { label: `rename seat ${i + 1}` });
     }
     check('lobby: renamed seats are stored on the server', names.every((n, i) => T(i).name === n), G().teams.slice(0, 3).map((t) => t.name).join(', '));
     await waitUntil(() => phones[1].page.textContent('#lobby-title').then((t) => t.trim() === 'Cocoa Club'), { label: 'phone 2 lobby title updates' });
