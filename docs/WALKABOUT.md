@@ -18,7 +18,7 @@ Wrenfield Estate is a continuous first-person walk. Open **Walkabout** from the 
 | South to the garden board, inspired by Rise & Roll | Walk across all 100 numbers from any edge. Snakes and ladders are decorative. The two large dice can be nudged and reset automatically when clear. |
 | East to the pavilion, inspired by Slide & Solve | Mosaic panels, geometric sculptures, completed pictures and seating |
 
-Follow the outer paths to the orchard, glasshouse, woodland, lily pond and lake bridge. No activity or interaction is required. The optional **Games QR** button opens a game selection panel. Choose a game and scan its code to open it on the phone. The shared screen stays in Walkabout. The phone may ask you to tap the browser link. Multiplayer games use their usual setup and pairing screens.
+Follow the outer paths to the orchard, glasshouse, woodland, lily pond and lake bridge. No activity or interaction is required. The optional **Games QR** button opens a game selection panel. Scan the labelled code beneath the game you want to open on the phone. All four codes appear together. The shared screen stays in Walkabout. The phone may ask you to tap the browser link. Multiplayer games use their usual setup and pairing screens.
 
 ### Comfort and sound
 

@@ -48,9 +48,10 @@ try {
   await shot(host,'courtyard');
   await click('gamesShortcut');
   for(const [name,path] of [['Clue & Seek','clue-and-seek/'],['Market Basket','market-basket/'],['Rise & Roll','Rise_and_Roll/'],['Slide & Solve','slide-and-solve/']]) {
-    await host.locator('#gameChoices button').getByText(name,{exact:true}).click();
-    await host.locator('#gameQR svg').waitFor();
-    assert.equal(await host.locator('#gameDirect').getAttribute('href'),origin+'/'+path);
+    const card=host.locator('#gameCards article').filter({has:host.getByRole('heading',{name,exact:true})});
+    await card.locator('svg').waitFor();
+    assert.equal(await card.locator('a').getAttribute('href'),origin+'/'+path);
+    assert.equal(await card.locator('svg').getAttribute('aria-label'),'Scan to open '+name);
     assert.equal((await host.request.get(origin+'/'+path)).status(),200);
   }
   await audit(host,'Game QR');

@@ -72,7 +72,7 @@ function start() {
     $('dialogStatus').textContent='';
     $('heading').textContent=headings[page];
     for(const k of Object.keys(headings)) $(k+'Page').hidden=k!==page;
-    menu.classList.toggle('mapOpen',page==='map');
+    menu.classList.toggle('mapOpen',page==='map'||page==='games');
     if(page==='map') drawMap(player);
     if(page==='settings') prefs.refresh();
     if(page==='phone') phone.connect();

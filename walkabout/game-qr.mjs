@@ -12,23 +12,20 @@ export function gameUrl(path,base=new URL('../',import.meta.url)) {
   return new URL(path,base).href;
 }
 export function setupGameQR() {
-  const $=id=>document.getElementById(id);
-  const buttons=[];
-  function select(game) {
+  const cards=document.getElementById('gameCards');
+  for(const game of games) {
     const url=gameUrl(game.path);
-    $('gameQR').innerHTML=qrSvg(url,{size:240,label:'Scan to open '+game.name});
-    $('gameQRName').textContent=game.name;
-    $('gameDirect').href=url;
-    $('gameDirect').textContent='Open '+game.name+' on this screen';
-    buttons.forEach(({button,item})=>button.setAttribute('aria-pressed',String(item===game)));
+    const card=document.createElement('article');
+    const title=document.createElement('h3');
+    title.textContent=game.name;
+    const code=document.createElement('div');
+    code.innerHTML=qrSvg(url,{size:180,label:'Scan to open '+game.name});
+    const link=document.createElement('a');
+    link.href=url;
+    link.target='_blank';
+    link.rel='noopener';
+    link.textContent='Open '+game.name+' on this screen';
+    card.append(title,code,link);
+    cards.append(card);
   }
-  for(const item of games) {
-    const button=document.createElement('button');
-    button.type='button';
-    button.textContent=item.name;
-    button.onclick=()=>select(item);
-    buttons.push({button,item});
-    $('gameChoices').append(button);
-  }
-  select(games[0]);
 }
