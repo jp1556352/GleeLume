@@ -1,2 +1,98 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Walkabout — GleeLume</title><link rel="stylesheet" href="../assets/fonts.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="map.css"><script src="../mystery/js/config.js"></script><script type="module" src="host.js"></script></head><body><a class="skip" href="#main">Skip to game</a><header><a class="brand" href="../">✦ GleeLume</a><span>Walkabout</span></header><main id="main"><section class="intro"><p class="eyebrow">EXPLORE AT YOUR PACE</p><h1>Take a walk through GleeLume</h1><p>Stay in the same room. Choose a place on the phone, then walk comfortably to travel through the virtual world.</p></section><section class="pair"><div><h2>Connect one phone</h2><p>Scan this QR code with the phone that will travel with the player. The phone and game screen connect automatically.</p><p id="status" role="status">Connecting to the game server…</p><p id="link" class="small"></p></div><div id="qr" class="qr" aria-label="Phone pairing QR code"></div></section><section class="world" aria-labelledby="worldTitle"><div class="section-head"><h2 id="worldTitle">The places</h2><p>Directions on the phone select a place in the game. They do not tell you which way to walk in the room.</p></div><div id="places" class="places"></div></section><section class="journey" aria-live="polite"><div class="journey-top"><div><p class="eyebrow">YOUR JOURNEY</p><h2 id="journeyName">Choose a direction on the phone</h2><p id="journeyDescription">The mansion, shop, puzzle room and games room are ready to explore.</p></div><button id="pause" type="button" disabled>Pause</button></div><div class="track"><div id="fill"></div></div><p id="progress">Waiting for a destination.</p><a id="enter" class="enter" href="#" hidden>Enter this game</a></section><section class="test"><strong>Testing without a phone?</strong><p>Choose a place above and use these buttons to try the journey.</p><button id="testOne" type="button">Add one test step</button><button id="testTen" type="button">Add ten test steps</button></section></main></body></html>
-
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>GleeLume Walkabout — Wrenfield Estate</title>
+  <link rel="icon" href="../favicon.ico">
+  <link rel="stylesheet" href="../assets/fonts.css">
+  <link rel="stylesheet" href="estate.css">
+  <script src="../mystery/js/config.js"></script>
+  <script type="module" src="host.js"></script>
+</head>
+<body>
+<main>
+  <canvas id="view" aria-label="Wrenfield Estate, a first-person walking view" aria-describedby="instructions" tabindex="0"></canvas>
+  <section id="loading">
+    <h1>GleeLume Walkabout</h1>
+    <p id="loadingText" role="status">Opening the gardens…</p>
+    <noscript>Turn on JavaScript to visit the estate.</noscript>
+    <a href="../">Return to GleeLume</a>
+  </section>
+  <div id="hud" hidden>
+    <header>
+      <div class="branding"><span aria-hidden="true">✦</span><div><strong>GleeLume</strong><h1>Walkabout</h1></div></div>
+      <nav aria-label="Walk controls">
+        <button id="mapButton" data-icon="map" aria-label="Map"><span>Map</span></button>
+        <button id="sound" data-icon="mute" aria-label="Turn sound on"></button>
+        <button id="settingsButton" data-icon="settings" aria-label="Settings"><span>Settings</span></button>
+        <button id="full" data-icon="full" aria-label="Fullscreen"></button>
+        <button id="pause" data-icon="pause" class="primary" aria-label="Pause"><span>Pause</span></button>
+      </nav>
+    </header>
+    <div class="bottom">
+      <div class="location"><div class="pin" data-icon="pin"></div><div>
+        <strong id="location">Fountain courtyard</strong>
+        <span id="instructions">Arrow keys to walk and turn · Drag to look</span></div>
+      </div>
+      <div class="actions">
+        <button id="tour" data-icon="tour">Guided walk</button>
+        <button id="help" aria-label="Help and controls" data-icon="help"></button>
+      </div>
+    </div>
+    <div id="pad" aria-label="Hold to walk or turn" hidden>
+      <button data-key="ArrowLeft" aria-label="Turn left" data-icon="left"></button>
+      <button data-key="ArrowRight" aria-label="Turn right" data-icon="right"></button>
+      <button data-key="ArrowUp" aria-label="Walk forwards" data-icon="up"></button>
+      <button data-key="ArrowDown" aria-label="Walk backwards" data-icon="down"></button>
+    </div>
+    <p id="notice" role="status"></p>
+  </div>
+</main>
+<dialog id="menu" aria-labelledby="heading">
+  <div class="title"><h2 id="heading">Walk paused</h2><button id="close" data-icon="close" aria-label="Close and resume"></button></div>
+  <section id="pausePage">
+    <p>Take as long as you like. The estate will wait for you.</p>
+    <div class="stack">
+      <button id="resume" class="primary" data-icon="play">Resume walk</button>
+      <button id="reset" data-icon="pin">Return to the fountain</button>
+      <button id="phoneOpen" data-icon="phone">Connect a phone</button>
+      <button id="guideOpen" data-icon="help">How to explore</button>
+      <a href="../" data-icon="exit">Return to GleeLume</a>
+    </div>
+  </section>
+  <section id="mapPage" hidden>
+    <p>Choose a place to go straight there. The red arrow shows where you are facing.</p>
+    <div class="mapContents"><svg id="map" viewBox="-84 -84 168 168" role="img" aria-label="Map of the estate, with north at the top"></svg>
+      <div class="places" id="places"></div></div>
+  </section>
+  <section id="settingsPage" hidden>
+    <div id="preferences"></div>
+    <div class="stack">
+      <button id="fullscreen" data-icon="full">Fullscreen</button>
+      <button id="restore">Reset settings</button>
+      <button id="apply" class="primary">Back to the walk</button>
+    </div>
+  </section>
+  <section id="helpPage" hidden>
+    <p>Explore at your own pace. Doors open as you approach. You can gently push the large dice by walking into them.</p>
+    <dl>
+      <dt>Walk</dt><dd>Hold ↑ or W to go forwards and ↓ or S to reverse. Use A and D to step sideways.</dd>
+      <dt>Look around</dt><dd>Hold ← or → to turn. Drag the view to look up, down or around.</dd>
+      <dt>Touch</dt><dd>Hold the arrow buttons to walk and turn. Drag the scenery with one finger to look.</dd>
+      <dt>Guided walk</dt><dd>Start at the fountain and visit all four attractions. Pause whenever you like. Move, look around or press Stop to take over.</dd>
+      <dt>Pause or leave</dt><dd>Press Escape or Pause for a rest, to return to the fountain or to leave the estate.</dd>
+    </dl>
+    <button id="showPad">Show walking buttons</button>
+  </section>
+  <section id="phonePage" hidden>
+    <p>Optional phone steps follow a path from the fountain. Scan the code, choose a place and close this panel to start.</p>
+    <p id="status" role="status"></p>
+    <div id="qr"></div>
+    <p id="link"></p>
+    <button id="disconnect">Disconnect phone</button>
+  </section>
+  <p id="dialogStatus" role="status"></p>
+</dialog>
+</body>
+</html>

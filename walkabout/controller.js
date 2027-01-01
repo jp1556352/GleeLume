@@ -2,13 +2,14 @@ import { destinations } from './world.mjs';
 
 const $ = id => document.getElementById(id);
 const token = new URLSearchParams(location.hash.slice(1)).get('join');
+if (token) history.replaceState(null, "", location.pathname + location.search);
 const backend = window.GLEELUME_CONFIG?.gameServerUrl || location.origin;
 let socket, paired = false, tracking = false, baseline = null, lastStep = 0, lastMotion = 0;
 
 for (const place of destinations) {
   const button = document.createElement('button');
   button.type = 'button'; button.className = 'place'; button.dataset.place = place.id;
-  button.innerHTML = `<span class="symbol" aria-hidden="true">${place.icon}</span><strong>${place.name}</strong><small>${place.direction.replace(/^(north|south)/, '$1 ').trim()}</small>`;
+  button.innerHTML = `<span class="symbol" aria-hidden="true">${place.icon}</span><strong>${place.name}</strong><small>${place.direction}</small>`;
   button.addEventListener('click', () => {
     if (!paired) return;
     send({ type: 'walk:choose', placeId: place.id });
@@ -26,7 +27,7 @@ function connect() {
     const message = JSON.parse(event.data);
     if (message.type === 'walk:paired') { paired = true; $('status').textContent = 'Connected. Choose a place to explore.'; }
     if (message.type === 'walk:update' && paired) {
-      $('status').textContent = message.view.paused ? 'Journey paused on the game screen.' : 'Connected to the game screen.';
+      $('status').textContent = message.view.paused ? 'Walk paused on the main screen.' : message.view.arrived ? 'Path complete. Explore freely on the main screen.' : 'Connected to the game screen.';
       document.querySelectorAll('.place').forEach(button => button.classList.toggle('selected', button.dataset.place === message.view.placeId));
     }
     if (message.type === 'error') $('status').textContent = message.message;

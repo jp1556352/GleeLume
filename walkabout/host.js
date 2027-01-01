@@ -1,68 +1,162 @@
-import { destinations } from './world.mjs';
-import { qrSvg } from '../mystery/js/qr.js';
+import {createRenderer} from './render.mjs';
+import {createAudio} from './audio.mjs';
+import {locate} from './movement.mjs';
+import {navigatorFor} from './navigation.mjs';
+import {landmarks} from './world.mjs';
+import {readSettings} from './settings.mjs';
+import {controls} from './input.mjs';
+import {pairing} from './phone.mjs';
+import {preferences,decorate,icon,map} from './ui.mjs';
 
-const $ = id => document.getElementById(id);
-const backend = window.GLEELUME_CONFIG?.gameServerUrl || location.origin;
-let socket, view, pairUrl;
-const map = document.createElement('div');
-map.className = 'walk-map'; map.setAttribute('aria-hidden', 'true');
-map.innerHTML = '<div class="trail"></div><div class="map-pin pin-mansion">⌕<small>Mansion</small></div><div class="map-pin pin-shop">▣<small>Shop</small></div><div class="map-pin pin-puzzle">◫<small>Puzzle</small></div><div class="map-pin pin-games">⚄<small>Games</small></div><div id="walker" class="walker">✦</div>';
-$('places').before(map);
+const $=id=>document.getElementById(id);
+const canvas=$('view'), menu=$('menu');
+let failed=false;
+function unavailable(reason) {
+  failed=true;
+  if(menu.open) menu.close();
+  $('hud').hidden=true;
+  $('loading').hidden=false;
+  $('loadingText').textContent=reason;
+}
+let timeout;
+function notice(text) {
+  $('notice').textContent=text;
+  clearTimeout(timeout);
+  timeout=setTimeout(()=>$('notice').textContent='',5000);
+}
+function start() {
+  const settings=readSettings(),player=locate({});
+  const world=createRenderer(canvas,settings),audio=createAudio(settings);
+  const nav=navigatorFor(player,settings),phone=pairing(nav,notice);
+  const active=()=>!menu.open&&!document.hidden&&!failed;
+  function interrupt(){
+    if(nav.mode==='phone') phone.disconnect();
+    if(nav.mode) nav.stop();
+  }
+  const input=controls(canvas,active,interrupt);
+  let previous=performance.now(),built='',lastMode='',force=true;
+  const quality=()=>settings.quality+'/'+settings.shadows;
+  function rebuild() {
+    world.build(asset=>{console.error('Estate asset:',asset);notice('Some scenery could not load. Refresh to try again.');});
+    built=quality();force=true;
+  }
+  function resume() {
+    if(failed) return;
+    if(built!==quality()) rebuild();
+    if(menu.open) menu.close();
+    if(!settings.mute) audio.unlock();
+    audio.pause(false);
+    phone.pause(false);
+    previous=performance.now();
+    force=true;
+  }
+  function travel(place) {
+    interrupt();nav.travel(place);
+    resume();
+  }
+  decorate();
+  const drawMap=map(travel);
+  const prefs=preferences(settings,()=>{
+    document.body.classList.toggle('reduced',settings.reduced);
+    $('pad').hidden=!(settings.touch||matchMedia('(any-pointer: coarse)').matches);
+    $('showPad').textContent=settings.touch?'Hide extra walking buttons':'Show walking buttons';
+    $('sound').innerHTML=icon(settings.mute?'mute':'audio');
+    $('sound').title=$('sound').ariaLabel=settings.mute?'Turn sound on':'Mute sound';
+  });
+  const headings={pause:'Walk paused',map:'Estate map',settings:'Settings',help:'How to explore',phone:'Connect a phone'};
+  function open(page) {
+    input.clear();audio.pause(true);
+    phone.pause(page!=='phone');
+    $('dialogStatus').textContent='';
+    $('heading').textContent=headings[page];
+    for(const k of Object.keys(headings)) $(k+'Page').hidden=k!==page;
+    menu.classList.toggle('mapOpen',page==='map');
+    if(page==='map') drawMap(player);
+    if(page==='settings') prefs.refresh();
+    if(page==='phone') phone.connect();
+    if(!menu.open) menu.showModal();
+    menu.scrollTop=0;
+    (page==='pause'?$('resume'):$('close')).focus();
+  }
+  $('pause').onclick=()=>open('pause');
+  $('mapButton').onclick=()=>open('map');
+  $('settingsButton').onclick=()=>open('settings');
+  $('help').onclick=$('guideOpen').onclick=()=>open('help');
+  $('phoneOpen').onclick=()=>open('phone');
+  $('disconnect').onclick=phone.disconnect;
+  $('showPad').onclick=()=>{prefs.update('touch',!settings.touch);resume();};
+  $('reset').onclick=()=>travel(landmarks[0]);
+  $('close').onclick=$('resume').onclick=$('apply').onclick=resume;
+  menu.addEventListener('cancel',e=>{e.preventDefault();resume();});
+  addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !menu.open && !e.repeat) {e.preventDefault(); open('pause');}
+  });
+  $('tour').onclick=()=>{
+    if(nav.mode) interrupt();
+    else {nav.tour();notice('Guided walk from the fountain. Move or turn to take over.');}
+  };
+  $('sound').onclick=()=>{prefs.update('mute',!settings.mute);audio.unlock();};
+  const unlock=()=>{if(!settings.mute) audio.unlock();};
+  addEventListener('pointerdown',unlock);
+  addEventListener('keydown',unlock);
+  $('full').onclick=$('fullscreen').onclick=async()=>{
+    try {
+      if(document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      if(menu.open) $('dialogStatus').textContent='Fullscreen is unavailable on this device.';
+      else notice('Fullscreen is unavailable on this device.');
+    }
+  };
+  document.addEventListener('fullscreenchange',()=>{
+    const title=document.fullscreenElement?'Leave fullscreen':'Fullscreen';
+    $('full').title=$('full').ariaLabel=title;
+    $('fullscreen').innerHTML=icon('full')+title;
+  });
+  addEventListener('resize',()=>{world.resize();force=true;});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&!menu.open&&!failed) open('pause');
+    audio.pause(!active());
+  });
+  canvas.addEventListener('webglcontextlost',()=>{
+    audio.pause(true);unavailable('The 3D view stopped. Reload to try again or return to the library.');
+  });
+  function frame(now) {
+    if(failed) return;
+    const seconds=(now-previous)/1000;previous=now;
+    if(active()||force) {
+      const dt=force?0:Math.min(.125,Math.max(seconds,.001));
+      force=false;
+      const place=world.tick(dt,player,input,nav,audio);
+      if(dt) world.measure(seconds);
+      if($('location').textContent!==place.name) $('location').textContent=place.name;
+      if(lastMode!==nav.mode) {
+        lastMode=nav.mode;
+        $('tour').innerHTML=nav.mode?icon('stop')+'Stop '+(nav.mode==='phone'?'phone':'walk'):icon('tour')+'Guided walk';
+        $('tour').classList.toggle('active',!!nav.mode);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  rebuild();
+  frame(performance.now());
+  $('loading').hidden=true;
+  $('hud').hidden=false;
+  performance.mark('estate-ready');
+  addEventListener('pagehide',event=>{
+    audio.pause(true);
+    if(!event.persisted) {failed=true;audio.dispose();world.dispose();}
+  });
+}
 
-for (const place of destinations) {
-  const button = document.createElement('button');
-  button.type = 'button'; button.className = 'place'; button.dataset.place = place.id;
-  button.innerHTML = `<span class="symbol" aria-hidden="true">${place.icon}</span><strong>${place.name}</strong><small>${place.game}</small>`;
-  button.addEventListener('click', () => send({ type: 'walk:choose', placeId: place.id }));
-  $('places').append(button);
-}
-function send(message) { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message)); }
-function connect() {
-  const url = new URL(backend);
-  socket = new WebSocket(`${url.protocol === 'https:' ? 'wss:' : 'ws:'}//${url.host}/ws`);
-  socket.addEventListener('open', () => {
-    const saved = JSON.parse(sessionStorage.getItem('walkaboutHost') || 'null');
-    send(saved?.gameId && saved?.hostToken ? { type: 'walk:resume', ...saved } : { type: 'walk:create' });
-  });
-  socket.addEventListener('message', event => {
-    const message = JSON.parse(event.data);
-    if (message.type === 'walk:created') {
-      sessionStorage.setItem('walkaboutHost', JSON.stringify({ gameId: message.view.gameId, hostToken: message.hostToken }));
-      pairUrl = message.pairUrl; view = message.view; render();
-    }
-    if (message.type === 'walk:resumed') { pairUrl = message.pairUrl; view = message.view; render(); }
-    if (message.type === 'walk:update') { view = message.view; render(); }
-    if (message.type === 'error') {
-      if (message.code === 'INVALID_TOKEN') { sessionStorage.removeItem('walkaboutHost'); socket.close(); }
-      else $('status').textContent = message.message;
-    }
-  });
-  socket.addEventListener('close', () => { $('status').textContent = 'Connection paused. Reconnecting…'; setTimeout(connect, 1600); });
-}
-function render() {
-  if (!view) return;
-  $('status').textContent = view.phoneConnected ? 'Phone connected. Choose a direction and start walking.' : 'Waiting for the phone to scan the QR code.';
-  const place = destinations.find(item => item.id === view.placeId);
-  $('journeyName').textContent = place ? (view.arrived ? `You reached ${place.name}` : `Walking to ${place.name}`) : 'Choose a direction on the phone';
-  $('journeyDescription').textContent = place?.description || 'The mansion, shop, puzzle room and games room are ready to explore.';
-  $('progress').textContent = place ? `${view.progress} of ${place.steps} steps${view.paused ? ' · Paused' : ''}` : 'Waiting for a destination.';
-  $('fill').style.width = place ? `${100 * view.progress / place.steps}%` : '0%';
-  const points = { mansion: [22, 20], shop: [78, 20], puzzle: [22, 80], games: [78, 80] };
-  const fraction = place ? view.progress / place.steps : 0;
-  const [targetX, targetY] = points[place?.id] || [50, 50];
-  $('walker').style.left = `${50 + (targetX - 50) * fraction}%`;
-  $('walker').style.top = `${50 + (targetY - 50) * fraction}%`;
-  $('pause').disabled = !place || view.arrived;
-  $('pause').textContent = view.paused ? 'Resume' : 'Pause';
-  $('enter').hidden = !view.arrived;
-  if (place) { $('enter').href = place.href; $('enter').textContent = `Enter ${place.game}`; }
-  document.querySelectorAll('.place').forEach(button => button.classList.toggle('selected', button.dataset.place === place?.id));
-  if (pairUrl) {
-    $('qr').innerHTML = qrSvg(pairUrl, { size: 210, label: 'Scan to connect the Walkabout phone' });
-    $('link').textContent = pairUrl;
+if(!canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance'})) {
+  unavailable('This browser cannot open the 3D estate. Walkabout needs WebGL 2. The GleeLume library is still available.');
+} else {
+  try {
+    await document.fonts.load('700 19px "Atkinson Hyperlegible"');
+    start();
+  } catch(error) {
+    console.error(error);
+    unavailable('The estate could not open. Try reloading this page, or return to the GleeLume library.');
   }
 }
-$('pause').addEventListener('click', () => send({ type: 'walk:pause', paused: !view?.paused }));
-$('testOne').addEventListener('click', () => send({ type: 'walk:testSteps', count: 1 }));
-$('testTen').addEventListener('click', () => send({ type: 'walk:testSteps', count: 10 }));
-connect();
