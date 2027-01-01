@@ -1,3 +1,4 @@
+import { CanvasTexture, CylinderGeometry, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from '../vendor/three.mjs';
 import { interiorDetail, bay, doorway, green, hipRoof, ink, pendant, pi, trim } from './common.mjs';
 
 const gold='#e1bc70', cream='#fff2cf', red='#a63b2f';
@@ -60,7 +61,75 @@ const stock=[
   ['Drinks', ['#e4b84e','#d66a29','#9a4d53','#89a740'], 'Juice   £1.30']
 ];
 
-function shelf(b,x,z,kind) {
+// Sixteen original pack designs share one small texture and one material.
+// These faces are batched with the shelves and culled outside the shop.
+function packaging(b) {
+  const names=[
+    ['Oats','Pasta','Rice','Tea'],
+    ['Plum','Fig','Orange','Berry'],
+    ['Flour','Cocoa','Sugar','Cornflour'],
+    ['Lemon','Orange','Apple','Pear']
+  ];
+  const faces=[];
+  let map=null;
+  if(typeof document!=='undefined') {
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=b.quality==='low'?512:1024;
+    const g=canvas.getContext('2d');
+    g.scale(canvas.width/1024,canvas.height/1024);
+    for(const [row,items] of names.entries()) for(const [col,name] of items.entries()){
+      g.save();
+      g.translate(256*col,256*row);
+      const colour=stock[row][1][col];
+      const top=g.createLinearGradient(0,0,256,0);
+      top.addColorStop(0,'#00000048');top.addColorStop(.32,'#ffffff15');top.addColorStop(.8,'#ffffff00');top.addColorStop(1,'#0000003a');
+      g.fillStyle=colour;g.fillRect(0,0,256,256);
+      g.fillStyle=cream;g.fillRect(0,42,256,111);
+      g.fillStyle=green;g.fillRect(0,35,256,6);g.fillRect(0,153,256,6);
+      g.textAlign='center';g.font='bold 18px "Atkinson Hyperlegible", sans-serif';
+      g.fillText('VILLAGE GROCER',128,70);
+      g.font='bold 55px Georgia, serif';g.fillText(name,128,128,227);
+      if(row===1 || row===3) {
+        for(const x of [108,145]) {
+          g.fillStyle=cream;g.beginPath();g.arc(x,208,25,0,2*pi);g.fill();
+          g.fillStyle=green;g.beginPath();g.ellipse(x+11,180,14,6,-.54,0,2*pi);g.fill();
+        }
+      } else {
+        g.fillStyle=cream;
+        for(const x of [92,128,164]) {
+          g.fillRect(x-2,173,4,62);
+          for(let i=0;i<3;i++) for(const s of [-1,1]) {
+            g.beginPath();g.ellipse(x+s*7,181+i*16,9,4,s*.83,0,2*pi);g.fill();
+          }
+        }
+      }
+      g.fillStyle=top;g.fillRect(0,0,256,256);
+      g.restore();
+    }
+    map=new CanvasTexture(canvas);
+    map.colorSpace=SRGBColorSpace;
+    map.anisotropy=4;
+  }
+  const print=new MeshStandardMaterial({map,roughness:.62});
+  return (row,col,x,y,z,side,width,height)=>{
+    const index=row*4+col;
+    if(!faces[index]) {
+      // Follow the jar or bottle surface so labels stay attached from the side.
+      const geo=row%2 ? new CylinderGeometry(1,1,1,8,1,true,-.73,1.46) : new PlaneGeometry(1,1);
+      const uv=geo.attributes.uv;
+      for(let i=0;i<uv.count;i++) {
+        uv.setXY(i,(col+.02+uv.getX(i)*.96)/4,(3-row+.02+uv.getY(i)*.96)/4);
+      }
+      faces[index]=geo;
+    }
+    const front=b.mesh(faces[index],print,x,y,z);
+    front.scale.set(width,height,row%2?width:1);
+    front.rotation.y=side>0?0:pi;
+    front.castShadow=false;
+  };
+}
+
+function shelf(b,x,z,kind,print) {
   const [name, colours, cost]=stock[kind];
   b.solid(x,z,3.51,1.05);
   b.box(x,.95,z,3.4,1.73,.055,'walnut');
@@ -70,21 +139,28 @@ function shelf(b,x,z,kind) {
     b.box(x,y,z,3.55,.07,1.05,'oak');
     if(j===4) continue;
     for(const side of [-1,1]) for(let col=0;col<10;col++) {
-      const px=x-1.43+col*.316,pz=z+.278*side;
-      const m=colours[(j+Math.floor(col/3))%4];
+      const px=x-1.43+col*.316,pz=z+(.286+.017*Math.sin(4*col+j))*side;
+      const variant=(j+Math.floor(col/3))%4,m=colours[variant];
       if(kind===1) {
         b.cylinder(px,y+.151,pz,.117,.117,.23,m,false,10);
         b.cylinder(px,y+.155,pz,.12,.12,.105,cream,false,10);
         b.cylinder(px,y+.276,pz,.113,.113,.034,'brass',false,10);
+        print(kind,variant,px,y+.155,pz,side,.122,.11);
+      } else if(kind===3) {
+        b.cylinder(px,y+.144,pz,.102,.107,.207,m,false,12);
+        b.cylinder(px,y+.269,pz,.053,.102,.047,m,false,12);
+        b.cylinder(px,y+.308,pz,.056,.056,.037,green,false,12);
+        print(kind,variant,px,y+.15,pz,side,.109,.143);
       } else {
-        b.box(px,y+.184,pz,.266,.292,.295,m);
-        b.box(px,y+.204,pz+.151*side,.195,.101,.011,cream);
-        b.box(px,y+.204,pz+.159*side,.147,.019,.008,green);
+        const w=.236+variant*.013,h=.296-variant*.019;
+        b.box(px,y+.036+h/2,pz,w,h,.295,m);
+        print(kind,variant,px,y+.036+h/2,pz+.149*side,side,w,h);
       }
     }
   }
-  b.label(name,x,1.92,z+.072,1.94,.36,green,cream);
-  b.box(x,1.92,z,1.98,.36,.132,green);
+  for(const dx of [-.72,.72]) b.box(x+dx,1.83,z,.065,.18,.072,'brass');
+  b.label(name,x,2.06,z+.072,1.94,.36,green,cream);
+  b.box(x,2.06,z,1.98,.36,.132,green);
   b.label(cost,x,.97,z+.551,1.32,.18,cream,ink);
 }
 
@@ -136,7 +212,8 @@ export function shop(b) {
     crate(b,side*(3.61+(i%2)*2.39),8.24,i);
   }
   interiorDetail(b,11,()=>{
-    for(let i=0;i<4;i++) shelf(b,i<2 ? -4.42 : 4.42,i%2===0 ? -2.82 : .78,i);
+    const print=packaging(b);
+    for(let i=0;i<4;i++) shelf(b,i<2 ? -4.42 : 4.42,i%2===0 ? -2.82 : .78,i,print);
     crate(b,-5.55,5.44,1);
     chillers(b);
     checkout(b);
