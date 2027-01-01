@@ -18,6 +18,7 @@ function unavailable(reason) {
   $('hud').hidden=true;
   $('loading').hidden=false;
   $('loadingText').textContent=reason;
+  $('retry').hidden=false;
 }
 let timeout;
 function notice(text) {
@@ -27,6 +28,7 @@ function notice(text) {
 }
 function start() {
   const settings=readSettings(),player=locate({});
+  if(new URL(location.href).searchParams.get('safe')==='1') Object.assign(settings,{quality:'low',shadows:'off',distance:66,particles:.3,reduced:true});
   const world=createRenderer(canvas,settings),audio=createAudio(settings);
   const nav=navigatorFor(player,settings),phone=pairing(nav,notice);
   const active=()=>!menu.open&&!document.hidden&&!failed;
@@ -154,11 +156,16 @@ function start() {
   });
 }
 
+$('retry').onclick=()=>{
+  const url=new URL(location.href);url.searchParams.set('safe','1');location.replace(url);
+};
+
 if(!canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance'})) {
   unavailable('This browser cannot open the 3D estate. Walkabout needs WebGL 2. The GleeLume library is still available.');
 } else {
   try {
-    await document.fonts.load('700 19px "Atkinson Hyperlegible"');
+    // System fonts remain available if the bundled font cannot be downloaded.
+    document.fonts.load('700 19px "Atkinson Hyperlegible"').catch(()=>{});
     start();
   } catch(error) {
     console.error(error);

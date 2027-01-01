@@ -16,6 +16,8 @@ canvas:active {cursor:grabbing}
 #hud {pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:var(--edge);padding-top:max(var(--edge),env(safe-area-inset-top));padding-bottom:max(var(--edge),env(safe-area-inset-bottom))}
 #loading {display:grid;align-content:center;justify-items:center;gap:16px;padding:1rem;text-align:center;background:var(--navy);color:var(--paper)}
 #loading a {color:var(--gold)}
+#loading {padding:24px;text-align:center}
+#loading p {max-width:560px}
 h1,h2 {font:650 1.7rem/1.1 Fraunces,Georgia,serif}
 button,.stack a {
   pointer-events:auto; cursor:pointer;display:inline-flex;align-items:center;justify-content:center;

@@ -206,6 +206,14 @@ try {
   }
   await audit(mobile,'Touch');
   await mobile.close();
+  // A failed optional font download must still open the 3D estate.
+  const noFont=await browser.newPage();
+  await noFont.route('**/atkinson-*.woff2',route=>route.abort());
+  await noFont.goto(origin+'/walkabout/');
+  await noFont.locator('#hud').waitFor();
+  await noFont.locator('#gamesShortcut').click();
+  assert.equal(await noFont.locator('#gameCards article').count(),4);
+  await noFont.close();
   const fallback=await browser.newPage();
   await fallback.addInitScript(()=>HTMLCanvasElement.prototype.getContext=()=>null);
   await fallback.goto(origin+'/walkabout/');
