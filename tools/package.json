@@ -5,6 +5,8 @@
   "version": "1.0.0",
   "description": "Development tools: browser end-to-end tests, accessibility checks and report builder",
   "scripts": {
+    "walkabout:check": "node check-walkabout.mjs",
+    "walkabout:bench": "node walkabout.bench.mjs",
     "e2e": "node e2e.mjs",
     "rise-roll:e2e": "node rise-roll.e2e.mjs",
     "report": "node build-report.mjs"

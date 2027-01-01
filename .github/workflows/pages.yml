@@ -44,6 +44,23 @@ jobs:
       - name: Verify Slide & Solve rules and Pages routes
         run: node --test tools/slide-and-solve.test.mjs tools/pages.test.mjs
 
+      - name: Check Walkabout routes, assets, collisions and game coverage
+        id: walkabout
+        run: node --test tools/estate.test.mjs tools/attractions.test.mjs tools/grounds.test.mjs tools/climate.test.mjs tools/walkabout.test.mjs
+
+      - name: Generate a Walkabout issue report if the estate checks fail
+        if: failure() && steps.walkabout.outcome == 'failure'
+        run: |
+          python -m pip install python-docx==1.2.0
+          python tools/build-walkabout-report.py --ci-failure
+
+      - name: Keep the issue report outside the published site
+        if: failure() && steps.walkabout.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: walkabout-issue-report
+          path: GleeLume-Walkabout-Issue-Report.docx
+
       - name: Verify Slide & Solve on Chromium
         run: BROWSER_PATH="$(command -v google-chrome || command -v chromium)" node tools/slide-and-solve.e2e.mjs
 
