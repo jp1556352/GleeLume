@@ -14,5 +14,10 @@
     "docx": "^9.22.0",
     "playwright-core": "^1.66.1",
     "qrcode-generator": "^2.0.4"
+  },
+  "devDependencies": {
+    "cannon-es": "0.20.0",
+    "esbuild": "0.25.12",
+    "three": "0.180.0"
   }
 }
