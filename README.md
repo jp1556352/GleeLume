@@ -12,7 +12,7 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | Path | What it is |
 | --- | --- |
 | `index.html`, `hub.css`, `hub.js` | The GleeLume hub page (static). |
-| `walkabout/` | Walkabout map and QR paired phone controller. Walking through the map leads to the four existing games. |
+| `walkabout/` | Independent first-person estate, a guided walk and optional QR phone steps. See the [Walkabout guide](docs/WALKABOUT.md). |
 | `/clue-and-seek/` and `/Rise_and_Roll/` | Public game URLs used by the hub. |
 | `mystery/` | The TV host app (`index.html`), the phone controller (`controller.html`), their styles and scripts, and artwork drawn in code (SVG/CSS). |
 | `rise-roll/` | Rise & Roll communal board, setup and one shared phone motion controller. |
@@ -24,6 +24,7 @@ rooms are provisional and easy to change — see [Renaming things](#renaming-thi
 | `assets/fonts/` | Locally bundled open-licence fonts (Atkinson Hyperlegible, Fraunces) with their OFL licence texts. |
 | `GleeLume-Mystery-Game-Issue-Report.docx` | Word issue report with every issue, test summary, limitations and open decisions. |
 | `GleeLume-Rise-and-Roll-Issue-Report.docx` | Rise & Roll issue report with severity, affected files, reproduction, resolution, verification and open decisions. |
+| `GleeLume-Walkabout-Issue-Report.docx` | Estate issue register, verification and open device checks. |
 | `GleeLume-Market-Basket-Issue-Report.docx` | Market Basket issue report and verification results. |
 
 ## Play locally (full multiplayer)
@@ -57,19 +58,16 @@ before sharing the lobby — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Walkabout
 
-Open `/walkabout/` on the shared screen and scan its QR code with one phone. The
-phone chooses a virtual direction: mansion (Clue & Seek), shop (Market Basket),
-puzzle room (Slide & Solve), or games room (Rise & Roll). Walk in the same physical
-room or use a treadmill; the phone does not measure physical direction or
-position. Phone motion estimates steps on compatible devices over HTTPS. The
-game screen and phone also offer clearly marked test-step buttons. The game
-screen can pause movement at any point. Once the journey is complete, its
-button opens the existing game. Walkabout sessions are held in server memory
-for 15 minutes after the last activity and do not survive a server restart.
+Open [Walkabout](walkabout/) to explore Wrenfield Estate. Use the arrow keys,
+drag to look around, choose an accessible destination on the map or start a
+guided walk. Pause to return to the fountain, leave for the library or pair
+an optional phone. All four attractions are for exploration only. The library
+still opens every game directly.
 
-Phone step detection remains experimental and has not been checked on physical
-devices. A supervised care-home pilot should test the intended phone, carrying
-position, walking aids, and treadmill setup before using it for exercise.
+The main walk runs from static files with WebGL 2. Only phone steps need the
+existing GleeLume server. Phone motion remains experimental. See the
+[staff guide, developer checklist and test results](docs/WALKABOUT.md)
+before using the experience on care-home equipment.
 
 Clue & Seek runs with **6–24 team seats**. Seats not taken by phones are played by the
 built-in AI investigators, so a single person can start a six-seat game immediately.

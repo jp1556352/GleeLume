@@ -7,3 +7,10 @@
 - Do not add challenge or power-up mechanics to Rise & Roll until staff approve the rules.
 - Run the relevant Node unit and WebSocket integration tests for server changes. Label physical-device checks separately from simulation.
 - Do not publish or merge changes without owner approval.
+
+## Every new game needs a Walkabout attraction
+
+- Add a distinct, freely explorable location in the same change as its hub card. Follow the checklist in [docs/WALKABOUT.md](docs/WALKABOUT.md).
+- Keep every game directly accessible from the library. Never add game links, launch controls, compulsory interactions, scores or objectives to the estate.
+- Connect the location to the footpaths, map, tour, phone routes and signs. Test access, exits, collision geometry, reduced motion, asset availability and the Pages build. Keep tests in tools/estate.test.mjs in step with the library markup.
+- A game is fully integrated only after its Walkabout location has been built and tested. Run the Walkabout checks and keep the DOCX issue register current.
