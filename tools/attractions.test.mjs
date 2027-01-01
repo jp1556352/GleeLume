@@ -66,9 +66,31 @@ test('Wrenfield Hall has a step-free round trip to every ground-floor room',()=>
     along(x,z,x,0);
     along(x,0,0,0);
   }
-  for(const [x,z] of [[0,-4],[16,0],[-7,9],[-13,-6],[7,5.72],[-9.53,5.17],[10,3]]) {
-    assert.ok(physics.blocked(x,z),'solid wall, stair or furnishing at '+[x,z]);
+  for(const [x,z] of [[2.2,-4],[16,0],[-7,9],[-13,-6],[7,5.72],[-9.53,5.17],[10,3]]) {
+    assert.ok(physics.blocked(x,z),'solid wall, stair rail or furnishing at '+[x,z]);
   }
+});
+
+test('stair carpet climbs smoothly to both upper galleries without crossing the rails',()=>{
+  const {along,physics}=visit(manor);
+  const p={x:0,y:0,z:0};
+  for(const dir of [-1,1]) {
+    for(let i=0;i<161;i++){
+      const last=p.y;
+      physics.move(p,0,dir*.05,.02);
+      assert.ok(Math.abs(p.y-last)<.06);
+    }
+    if(dir===-1) {
+      assert.ok(Math.abs(p.y-4.1)<.01);
+      for(const x of [-3.1,3.1]) {
+        along(0,-8.05,x,-8.05);
+        along(x,-8.05,x,-1.73);
+        assert.equal(physics.ground(x,-1.73),4.1);
+        assert.ok(physics.blocked(x,-1.09));
+      }
+    }
+  }
+  assert.equal(p.y,0);
 });
 
 test('Shop aisles lead around displays and the pavilion gallery stays clear',()=>{

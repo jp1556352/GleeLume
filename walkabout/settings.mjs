@@ -9,7 +9,7 @@ export const defaults={
   reduced:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches??false,
   weather:'clear',effects:true,intensity:.8,autoWeather:false,
   hour:14.5,cycle:false,cycleMinutes:35,fixedLight:false,
-  volume:.35,ambient:.72,weatherVolume:.5,steps:.32,mute:true,touch:false
+  volume:.35,ambient:.72,weatherVolume:.5,steps:.32,mute:true,touch:globalThis.matchMedia?.('(any-pointer: coarse)').matches??false
 };
 export const ranges={
   distance:[40,160,1],speed:[.65,3.5,.05],sensitivity:[.3,2,.05],fov:[48,90,1],

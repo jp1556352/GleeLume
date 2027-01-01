@@ -1,23 +1,50 @@
-// This data is also read by the existing, optional paired-phone service.
-// Keep it DOM-free. Builders receive one local coordinate system per site.
+// DOM-free so the existing optional phone service can read this registry.
+// Local +Z points out of a front door. The path starts at the fountain.
 const pi=Math.PI;
-function site(id,gameId,name,description,model,x,z,rotation,width,depth,floor,direction,steps,icon,decor,assets=[],open=false) {
-  const pos=d=>({x:x+Math.sin(rotation)*d,z:z+Math.cos(rotation)*d,yaw:rotation});
-  const threshold=pos(depth/2), approach=pos(depth/2+(id==='mansion'?9:id==='puzzle'?7:5));
+export function attraction({
+  id, gameId, name, description, model, interior=model,
+  x, z, rotation=0, scale=1, width, depth, floor, direction,
+  steps, icon, decor, assets=[], via=[], setback=5, sign=name,
+  light=interior?{color:0xffdfac,intensity:22}:null,
+  audio=interior?'interior':'garden', props=interior?['door']:[], pitch=0
+}) {
+  const pos=d=>({x:x+Math.sin(rotation)*scale*d,z:z+Math.cos(rotation)*scale*d,yaw:rotation});
+  const entrance=pos(depth/2), marker={...pos(depth/2+setback),pitch};
   return {
-    id,gameId,name,description,x,z,rotation,scale:1,width,depth,floor,direction,steps,icon,
-    exterior:model,interior:open?null:model,collision:'builder',entrance:threshold,
-    exit:{...threshold,yaw:rotation+pi},marker:approach,sign:name,
-    path:[approach,threshold,pos(2)],audio:open?'garden':'interior',
-    decor,light:open?null:{color:0xffdfac,intensity:22},props:open?['die']:['door'],
-    loading:{mode:'preload',assets}
+    id,gameId,name,description,x,z,rotation,scale,width,depth,floor,direction,steps,icon,
+    exterior:model,interior,collision:'builder',entrance,exit:{...entrance,yaw:rotation+pi},
+    marker,sign,path:[...via.map(([x,z])=>({x,z})),marker,entrance,pos(2)],
+    audio,decor,light,props,loading:{mode:'preload',assets}
   };
 }
+
 export const destinations=Object.freeze([
-  site('mansion','clue-and-seek','Wrenfield Hall','Visit the library, bedrooms and conservatory.','manor',0,-33,0,32,18,'wood','north',40,'⌂',['portraits','fireplaces','staircase'],['manor','garden','harbour']),
-  site('shop','market-basket','Village shop','Browse the greengrocer’s displays and aisles.','shop',-30,0,pi/2,16,14,'tile','west',35,'▣',['produce','baskets','chillers']),
-  site('puzzle','slide-and-solve','Puzzle pavilion','Explore the mosaics and picture gallery.','pavilion',30,0,-pi/2,18,16,'tile','east',30,'◫',['sculptures','pictures'],['manor','garden','harbour','board','games']),
-  site('games','rise-roll','Garden board','Stroll across all 100 squares among snakes and ladders.','board',0,34,pi,22,22,'tile','south',45,'⚄',['snakes','ladders'],[],true)
+  attraction({
+    id:'mansion',gameId:'clue-and-seek',name:'Wrenfield Hall',model:'manor',
+    description:'Visit the library, bedrooms and conservatory.',
+    x:0,z:-33,width:32,depth:18,floor:'wood',direction:'north',setback:9,
+    via:[[5,5],[5,-5],[0,-5]],steps:40,icon:'⌂',
+    decor:['portraits','fireplaces','staircase'],assets:['manor','garden','harbour']
+  }),
+  attraction({
+    id:'shop',gameId:'market-basket',name:'Village shop',model:'shop',
+    description:'Browse the greengrocer’s displays and aisles.',
+    x:-30,z:0,rotation:pi/2,width:16,depth:14,floor:'tile',direction:'west',
+    via:[[-5,5],[-5,0]],steps:35,icon:'▣',decor:['produce','baskets','chillers']
+  }),
+  attraction({
+    id:'puzzle',gameId:'slide-and-solve',name:'Puzzle pavilion',model:'pavilion',
+    description:'Explore the mosaics and picture gallery.',
+    x:30,z:0,rotation:-pi/2,width:18,depth:16,floor:'tile',direction:'east',setback:7,
+    via:[[5,5],[5,0]],steps:30,icon:'◫',
+    decor:['sculptures','pictures'],assets:['manor','garden','harbour','board','games']
+  }),
+  attraction({
+    id:'games',gameId:'rise-and-roll',name:'Garden board',model:'board',interior:null,
+    description:'Stroll across all 100 squares among snakes and ladders.',
+    x:0,z:34,rotation:pi,width:22,depth:22,floor:'tile',direction:'south',pitch:-.33,
+    steps:45,icon:'⚄',decor:['snakes','ladders'],props:['die']
+  })
 ]);
 export const destinationForDirection=direction=>destinations.find(p=>p.direction===direction);
 export const landmarks=[
@@ -27,7 +54,8 @@ export const landmarks=[
   {id:'wood',name:'Woodland walk',marker:{x:-49,z:42,yaw:0}},
   {id:'orchard',name:'Orchard',marker:{x:-50,z:-23,yaw:0}},
   {id:'glass',name:'Glasshouse',marker:{x:-54,z:-3,yaw:0}},
-  {id:'view',name:'Lily pond view',marker:{x:54,z:-48,yaw:pi*.75}}
+  {id:'view',name:'Lily pond view',marker:{x:54,z:-48,yaw:pi*.75}},
+  {id:'gallery',name:'Hall gallery',marker:{x:0,z:-41.05,y:4.1,yaw:pi,pitch:-.34}}
 ];
 export const reserved=[{x:-33,z:-57,width:20,depth:18},{x:24,z:55,width:20,depth:18}];
 
@@ -38,9 +66,11 @@ export function validate(sites,builders,hasAsset=()=>true) {
     if(!p.id || !p.gameId || ids.has(p.id) || games.has(p.gameId)) fail('duplicate or missing ID');
     ids.add(p.id); games.add(p.gameId);
     if(!p.name || !p.description || !p.sign || !p.collision || !p.audio || !p.path?.length ||
-        !p.loading?.assets || 'href' in p || 'url' in p || 'launch' in p) fail('exploration metadata');
+        !Array.isArray(p.loading?.assets) || !Number.isInteger(p.steps) || p.steps<1 ||
+        'href' in p || 'url' in p || 'launch' in p) fail('exploration metadata');
     if(typeof builders[p.exterior]!=='function' || (p.interior && typeof builders[p.interior]!=='function')) fail('model');
-    if(![p.width,p.depth,p.rotation,p.scale].every(Number.isFinite) || Math.min(p.width,p.depth,p.scale)<=0) fail('dimensions');
+    if(![p.width,p.depth,p.rotation,p.scale,p.marker?.yaw].every(Number.isFinite) ||
+        Math.min(p.width,p.depth,p.scale)<=0) fail('dimensions');
     for(const point of [p,p.entrance,p.exit,p.marker,...p.path]) {
       if(!point || ![point.x,point.z].every(n=>Number.isFinite(n) && Math.abs(n)<81)) fail('route');
     }

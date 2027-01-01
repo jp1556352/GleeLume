@@ -60,8 +60,11 @@ export function createPhysics() {
     return 0;
   }
   function move(p,dx,dz,dt) {
+    let footing=ground(p.x,p.z);
+    const onGround = Math.abs(p.y-footing)<.001;
     const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.12));
     for(let i=0;i<n;i++) {
+      const fromX=p.x,fromZ=p.z;
       p.x=clamp(p.x+dx/n,-81.5,81.5);
       p.z=clamp(p.z+dz/n,-81.5,81.5);
       for(let j=0;j<2;j++) {
@@ -78,11 +81,16 @@ export function createPhysics() {
           p.x-=(reach-d)*vx; p.z-=(reach-d)*vz;
         }
       }
+      const next=ground(p.x,p.z);
+      if(onGround && Math.abs(next-footing)>.14) {
+        p.x=fromX; p.z=fromZ;
+        break;
+      }
+      footing=next;
     }
     p.vy=(p.vy||0)-9.81*dt;
     p.y+=p.vy*dt;
-    const y=ground(p.x,p.z);
-    if(p.y<=y) {p.y=y;p.vy=0;}
+    if(p.y<=footing || onGround) {p.y=footing;p.vy=0;}
   }
   function addProp(x,z,size,object) {
     const half=size/2;
@@ -108,6 +116,7 @@ export function createPhysics() {
     }
   }
   return {solid,move,ground,addProp,update,props,
+    steepAt:(x,z)=>slopes.some(r=>Math.abs(r.rise)>.6*r.b && overlaps(r,x,z)),
     surface:(x,z,w,d,type,yaw)=>surfaces.unshift({...rect(x,z,w,d,yaw),type}),
     slope:(x,z,w,d,rise,yaw=0,base=0)=>slopes.push({...rect(x,z,w,d,yaw),rise,base}),
     surfaceAt:(x,z)=>surfaces.find(r=>overlaps(r,x,z))?.type||'grass',

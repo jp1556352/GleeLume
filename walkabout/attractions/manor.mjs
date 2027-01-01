@@ -94,9 +94,13 @@ function shell(b) {
 }
 
 function stairs(b) {
-  b.solid(0,-5.35,4.56,7.16);
+  // One continuous slope follows the carpet. The treads remain visible
+  // without moving the camera in twenty abrupt increments.
+  b.slope(0,-4.58,4.5,5.6,4.1,pi);
+  b.slope(0,-8.19,8,1.62,0,0,4.1);
+  b.surface(0,-5.39,7.8,7.22,'wood');
   for(let i=0;i<20;i++) {
-    const y=.065+(i+1)*.2, z=-1.94-i*.32;
+    const y=.065+(i+1)*.2, z=-1.92-i*.28;
     b.box(0,(y+.05)/2,z,4.5,y-.05,.33,'walnut');
     b.box(0,y,z,4.58,.055,.38,'oak');
     b.box(0,y+.03,z,2.6,.03,.38,ruby);
@@ -107,22 +111,38 @@ function stairs(b) {
     }
   }
   for(const sign of [-1,1]) {
-    b.box(sign*2.12,3.09,-4.99,.16,.14,7.54,'walnut').rotation.x=Math.atan(.2/.32);
+    b.solid(sign*2.2,-4.42,.36,5.28);
+    b.solid(sign*3.15,-1.09,1.94,.18);
+    b.solid(sign*3.89,-4.95,.24,7.82);
+    b.slope(sign*3.1,-4.24,1.84,6.35,0,0,4.1);
+    b.box(sign*2.12,3.09,-4.58,.16,.14,6.87,'walnut').rotation.x=Math.atan(.2/.28);
     b.box(sign*2.12,.68,-1.86,.26,1.28,.26,'walnut');
     b.ball(sign*2.12,1.37,-1.86,.17,.17,.17,'brass');
     b.box(sign*3.15,4,-4.95,1.76,.2,7.83,'oak');
     b.box(sign*3.15,5.02,-1.07,1.77,.13,.13,'walnut');
-    b.box(sign*2.36,5.02,-4.8,.13,.13,7.52,'walnut');
+    b.box(sign*2.36,5.02,-4.07,.13,.13,6.05,'walnut');
     b.box(sign*2.36,4,-4.8,.14,.25,7.52,trim);
-    for(let i=0;i<23;i++) b.cylinder(sign*2.36,4.54,-1.31-.32*i,.048,.062,.91,trim,false,8);
+    for(let i=0;i<19;i++) b.cylinder(sign*2.36,4.54,-1.31-.32*i,.048,.062,.91,trim,false,8);
+    b.box(sign*3.15,2.04,-1.13,1.76,3.87,.13,'plaster');
+    b.box(sign*3.15,2.23,-1.04,1.25,1.25,.05,'brass');
+    b.picture(sign<0?'harbour.webp':'garden.webp',sign*3.15,2.23,-1,1.14,1.14);
     for(const support of [-2.64,-5.6]) {
       b.box(sign*3.49,3.56,support,1,.19,.2,'walnut').rotation.z=sign*-.72;
       b.box(sign*3.1,3.86,support,1.77,.18,.23,'walnut');
     }
     for(let i=0;i<6;i++) b.cylinder(sign*(2.4+.29*i),4.54,-1.07,.052,.075,.89,trim,false,8);
   }
-  b.box(0,4,-8.51,8,.19,.92,'oak');
-  for(const x of [-3.34,3.34]) pot(b,x,-1.94,1.4);
+  b.box(0,4,-8.19,4.56,.19,1.64,'oak');
+  for(const side of [-1,1]) {
+    // Framed landscapes are visible from the upstairs viewing gallery.
+    for(const [i,file] of ['manor.webp','harbour.webp','garden.webp'].entries()){
+      const z=-2.26-i*2.46;
+      b.box(side*3.825,5.68,z,.12,1.67,1.67,'walnut');
+      b.box(side*3.75,5.68,z,.033,1.57,1.57,'brass');
+      b.picture(file,side*3.72,5.68,z,1.49,1.49,-side*pi/2);
+    }
+  }
+  // Keep both ends of the gallery clear above the foyer.
   for(const sign of [-1,1]) {
     for(const y of [3.89,7.19]) b.box(sign*3.89,y,0,.25,.18,17.75,trim);
     b.box(sign*3.87,2.19,5.26,.089,2.53,2.53,'walnut');

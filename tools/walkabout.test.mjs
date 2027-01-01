@@ -22,6 +22,9 @@ test('wall sliding, thin walls, rotated boxes, surface, ramp, gravity and bounda
   assert.ok(p.y<2 && p.y>1);
   w.move(p,0,0,.6);
   assert.equal(p.y,.5);
+  w.move(p,-6,0,.1);
+  assert.ok(p.x>=-2 && p.y===.5,'guard a sudden drop from the side of the ramp');
+  locate(p,{x:-3,z:0,yaw:0});
   w.move(p,-200,0,.1);
   assert.equal(p.x,-81.5);
 });

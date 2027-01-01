@@ -14,8 +14,13 @@ export function createRenderer(canvas,settings) {
   let scene,estate,atmosphere,lamps,elapsed=0,frames=0,period=0,ratio=1,cap=1,probe,lastProbe=-Infinity;
   let eyeHeight=0;
   const stats={fps:0,calls:0,triangles:0,scale:1};
-  function resize() {
-    const w=canvas.clientWidth,h=canvas.clientHeight;
+  function resize(reset=false) {
+    const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
+    const q=settings.quality, budget={low:750000,medium:1750000,high:3500000}[q];
+    const nextCap=Math.min(devicePixelRatio,Math.sqrt(budget/(w*h)),q==='high'?2:1.25);
+    // Preserve a reduction requested by the frame timer, even across fullscreen.
+    ratio=reset?nextCap:Math.min(nextCap,ratio*nextCap/cap);
+    cap=nextCap;
     renderer.setPixelRatio(ratio);
     renderer.setSize(w,h,false);
     camera.aspect=w/Math.max(h,1);
@@ -43,10 +48,7 @@ export function createRenderer(canvas,settings) {
     release();
     const q=settings.quality;
     renderer.shadowMap.enabled=settings.shadows!=='off' && q!=='low';
-    const pixelBudget={low:750000,medium:1750000,high:3500000}[q];
-    cap=Math.min(devicePixelRatio,Math.sqrt(pixelBudget/(innerWidth*innerHeight)),q==='high'?2:1.25);
-    ratio=cap;
-    resize();
+    resize(true);
     scene=new T.Scene();
     estate=construct(scene,q,error);
     atmosphere=createAtmosphere(scene,camera,renderer,settings);

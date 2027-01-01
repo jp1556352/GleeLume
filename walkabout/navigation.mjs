@@ -3,14 +3,7 @@ import {locate} from './movement.mjs';
 
 // Follow the open cross and ring around the fountain. The visitor still goes
 // through the very same collision and motion controller as on a manual walk.
-const q=5;
-const approaches={
-  mansion:[[q,q],[q,-q],[0,-q]],
-  shop:[[-q,q],[-q,0]],
-  puzzle:[[q,q],[q,0]],
-  games:[]
-};
-export const routeTo=place=>[...approaches[place.id],...place.path.map(p=>[p.x,p.z])];
+export const routeTo=place=>place.path.map(p=>[p.x,p.z]);
 export function fullTour() {
   const stops=[];
   for (const place of destinations) {
@@ -26,7 +19,6 @@ export function navigatorFor(player,settings) {
   function travel(place) {
     stop();
     locate(player,place.marker);
-    player.pitch=place.id==='games'?-.33:0;
   }
   function begin(places,kind) {
     travel(landmarks[0]); route=places;

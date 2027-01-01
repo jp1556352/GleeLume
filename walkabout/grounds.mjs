@@ -1,6 +1,7 @@
 import * as T from './vendor/three.mjs';
 import { randomStream, nursery } from './foliage.mjs';
 import { bench } from './attractions/common.mjs';
+import { destinations, reserved } from './world.mjs';
 
 const pi = Math.PI, tau = 2 * pi, sides = [-1, 1];
 const cream = '#efdfbf', bottle = '#184237', rose = '#ce4468', maize = '#ffd867', lilac = '#ad92ed';
@@ -214,8 +215,10 @@ function formalGardens(b, plants, random) {
       plants.tuft(x,sz*12.8,1.67,1.44,'leaf',.51,0x9ebc88);
     }
   }
-  post(b,4.12,8.05,[['Wrenfield Hall','↑'],['Village shop','←'],['Puzzle pavilion','→'],['Garden board','↓']]);
-  post(b,-4.12,-8.05,[['Wrenfield Hall','↑'],['Village shop','←'],['Puzzle pavilion','→'],['Garden board','↓']]);
+  const arrows={north:'↑',south:'↓',east:'→',west:'←'};
+  const signs=destinations.slice(0,4).map(site=>[site.sign,arrows[site.direction]]);
+  post(b,4.12,8.05,signs);
+  post(b,-4.12,-8.05,signs);
   post(b,-15.23,-22.18,[['Orchard','←'],['Shop lane','↓']]);
   post(b,-15.38,22.14,[['Woodland','↓'],['Courtyard','↑']]);
   post(b,23.13,-16.1,[['Lily pond','→'],['Viewpoint','→']]);
@@ -460,7 +463,7 @@ function scenicStops(b, plants) {
     if (!nearWalk(x,z,2)) lamp(b,x,z);
   }
   // Reserve the two meadows for future attractions. No blocked-off gaps.
-  for(const [x,z] of [[-33,-57],[24,55]]) {
+  for(const {x,z} of reserved) {
     for(const side of sides) {
       for(let i=-3;i<=3;i++) {
         plants.tuft(x+side*9.8,z+i*2.71,2.1,.66,'grass');
@@ -487,7 +490,7 @@ function woodland(b,plants,random) {
   function clear(x,z) {
     if(Math.abs(x)<2.6 || Math.abs(x)<39 && Math.abs(z)<44) return false;
     if(x<-37 && x>-63 && z<1 && z>-47) return false;
-    if(Math.abs(x+33)<11 && Math.abs(z+57)<10 || Math.abs(x-24)<11 && Math.abs(z-55)<10) return false;
+    if(reserved.some(r=>Math.abs(x-r.x)<r.width/2+1 && Math.abs(z-r.z)<r.depth/2+1)) return false;
     if(Math.abs(x-53)<16 && Math.abs(z-25)<14 || Math.abs(x-46)<11 && Math.abs(z+30)<12) return false;
     if(Math.abs(x-51)<8 && Math.abs(z+48)<6 || Math.abs(x+49)<5 && Math.abs(z-42)<5) return false;
     if(Math.abs(x)<16 && z>40 && z<52) return false;

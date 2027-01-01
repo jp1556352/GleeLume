@@ -16,7 +16,8 @@ export function walk(p,input,dt,physics,settings) {
   p.yaw+=p.turn*dt+input.lookX*sensitivity;
   p.pitch=limit(p.pitch+input.lookY*sensitivity,-1.24,1.1);
   const dx=input.strafe,dz=input.forward;
-  const pace=speed*(surface==='grass'?.88:1)/Math.max(1,Math.hypot(dx,dz));
+  const climbing=physics.steepAt(p.x,p.z);
+  const pace=speed*(climbing?.57:surface==='grass'?.88:1)/Math.max(1,Math.hypot(dx,dz));
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
   p.vx+=(pace*(dx*c-dz*s)-p.vx)*a;
   p.vz+=(pace*(-dx*s-dz*c)-p.vz)*a;

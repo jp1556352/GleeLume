@@ -29,7 +29,7 @@ export function location(p) {
   const glass={name:'Glasshouse',x:-54,z:-11,width:8,depth:10,scale:1,rotation:0,audio:'interior'};
   if(inside(p,glass)) return glass;
   const building=destinations.find(site=>inside(p,site));
-  if(building) return building;
+  if(building) return building.id==='mansion' && p.y>3.9?{...building,name:'Hall gallery'}:building;
   const closest=landmarks.filter(s=>Math.hypot(s.marker.x-p.x,s.marker.z-p.z)<8);
   return closest[0]||{name:Math.hypot(p.x,p.z)<14?'Fountain courtyard':'Estate gardens'};
 }
@@ -44,7 +44,7 @@ export function lighting(scene) {
     light.intensity+=((nearest?.light.intensity||0)-light.intensity)*(1-Math.exp(-dt*5));
     if(nearest) {
       light.color.setHex(nearest.light.color);
-      light.position.set(nearest.x+(p.x-nearest.x)*.76,3.24,nearest.z+(p.z-nearest.z)*.76);
+      light.position.set(nearest.x+(p.x-nearest.x)*.76,3.24+p.y,nearest.z+(p.z-nearest.z)*.76);
     }
   };
 }
