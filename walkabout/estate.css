@@ -83,7 +83,10 @@ select {background:white;color:var(--navy);border:1px solid var(--navy);padding:
 .places button:hover {background:#ffe8ac}
 .places span {display:grid;place-items:center;background:var(--navy);color:white;min-width:28px;height:28px;border-radius:50%;font-size:17px}
 #link {font-size:.83rem;overflow-wrap:anywhere}
-#qr {text-align:center}
+#qr,#gameQR {text-align:center}
+#gameQR svg {max-width:100%;height:auto}
+#gameChoices button[aria-pressed="true"] {background:#f5e8cc;border-color:var(--navy)}
+#gameDirect {color:var(--blue);text-decoration:underline}
 #phoneSetup {margin-bottom:1rem}
 #phoneSetup[open] {padding:0 12px 12px}
 #phoneSetup p {margin:12px 0 0}
@@ -128,3 +131,11 @@ select {background:white;color:var(--navy);border:1px solid var(--navy);padding:
 }
 @media(prefers-reduced-motion:reduce) {button,.stack a {transition:none!important;transform:none!important}}
 body.reduced button,body.reduced .stack a {transition:none;transform:none}
+
+@media(max-width:520px) {
+  .bottom {flex-wrap:wrap;gap:5px}
+  .location {max-width:100%}
+  .actions {margin-left:auto}
+  .actions button {min-width:44px;min-height:44px}
+  #pad {bottom:150px}
+}

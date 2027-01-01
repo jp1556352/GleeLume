@@ -36,6 +36,7 @@
         <span id="instructions">Arrow keys to walk and turn · Drag to look</span></div>
       </div>
       <div class="actions">
+        <button id="gamesShortcut" data-icon="phone" aria-label="Open a game by QR">Games QR</button>
         <button id="tour" data-icon="tour">Guided walk</button>
         <button id="help" aria-label="Help and controls" data-icon="help"></button>
       </div>
@@ -56,6 +57,7 @@
     <div class="stack">
       <button id="resume" class="primary" data-icon="play">Resume walk</button>
       <button id="reset" data-icon="pin">Return to the fountain</button>
+      <button id="gamesOpen" data-icon="phone">Open a game by QR</button>
       <button id="phoneOpen" data-icon="phone">Connect a phone</button>
       <button id="guideOpen" data-icon="help">How to explore</button>
       <a href="../" data-icon="exit">Return to GleeLume</a>
@@ -85,6 +87,14 @@
       <dt>Pause or leave</dt><dd>Press Escape or Pause for a rest, to return to the fountain or to leave the estate.</dd>
     </dl>
     <button id="showPad">Show walking buttons</button>
+  </section>
+  <section id="gamesPage" hidden>
+    <p>Choose a game, then scan its QR code with your phone. The game opens on the phone.</p>
+    <div class="stack" id="gameChoices" aria-label="Choose a game"></div>
+    <h3 id="gameQRName"></h3>
+    <div id="gameQR"></div>
+    <p><a id="gameDirect" target="_blank" rel="noopener"></a></p>
+    <button id="gamesBack">Back to walk</button>
   </section>
   <section id="phonePage" hidden>
     <p>Optional phone steps follow a path from the fountain. Scan the code, choose a place and close this panel to start.</p>

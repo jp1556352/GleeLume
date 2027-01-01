@@ -11,6 +11,6 @@
 ## Every new game needs a Walkabout attraction
 
 - Add a distinct, freely explorable location in the same change as its hub card. Follow the checklist in [docs/WALKABOUT.md](docs/WALKABOUT.md).
-- Keep every game directly accessible from the library. Never add game links, launch controls, compulsory interactions, scores or objectives to the estate.
+- Keep every game directly accessible from the library. A separate, optional Games QR panel opens the selected game on a phone. Keep launch controls out of the attraction registry and scenery. Avoid compulsory interactions, scores and objectives in the estate.
 - Connect the location to the footpaths, map, tour, phone routes and signs. Test access, exits, collision geometry, reduced motion, asset availability and the Pages build. Keep tests in tools/estate.test.mjs in step with the library markup.
 - A game is fully integrated only after its Walkabout location has been built and tested. Run the Walkabout checks and keep the DOCX issue register current.

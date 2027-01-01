@@ -5,6 +5,7 @@ import {navigatorFor} from './navigation.mjs';
 import {landmarks} from './world.mjs';
 import {readSettings} from './settings.mjs';
 import {controls} from './input.mjs';
+import {setupGameQR} from './game-qr.mjs';
 import {pairing} from './phone.mjs';
 import {preferences,decorate,icon,map} from './ui.mjs';
 
@@ -55,6 +56,7 @@ function start() {
     resume();
   }
   decorate();
+  setupGameQR();
   const drawMap=map(travel);
   const prefs=preferences(settings,()=>{
     document.body.classList.toggle('reduced',settings.reduced);
@@ -63,7 +65,7 @@ function start() {
     $('sound').innerHTML=icon(settings.mute?'mute':'audio');
     $('sound').title=$('sound').ariaLabel=settings.mute?'Turn sound on':'Mute sound';
   });
-  const headings={pause:'Walk paused',map:'Estate map',settings:'Settings',help:'How to explore',phone:'Connect a phone'};
+  const headings={pause:'Walk paused',map:'Estate map',settings:'Settings',help:'How to explore',phone:'Connect a phone',games:'Open a game by QR'};
   function open(page) {
     input.clear();audio.pause(true);
     phone.pause(page!=='phone');
@@ -82,6 +84,9 @@ function start() {
   $('mapButton').onclick=()=>open('map');
   $('settingsButton').onclick=()=>open('settings');
   $('help').onclick=$('guideOpen').onclick=()=>open('help');
+  $('gamesShortcut').onclick=()=>open('games');
+  $('gamesOpen').onclick=()=>open('games');
+  $('gamesBack').onclick=resume;
   $('phoneOpen').onclick=()=>open('phone');
   $('disconnect').onclick=phone.disconnect;
   $('showPad').onclick=()=>{prefs.update('touch',!settings.touch);resume();};

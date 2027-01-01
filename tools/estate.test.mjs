@@ -79,3 +79,11 @@ test('phone steps cover each estate path and wait for more input at partial prog
     assert.ok(Math.hypot(p.x,p.z-10)<.3,JSON.stringify(p));
   }
 });
+
+test('game QR links resolve within the deployed project and reject unknown paths',async()=>{
+  const {games,gameUrl}=await import('../walkabout/game-qr.mjs');
+  const base='https://example.github.io/GleeLume/';
+  assert.equal(games.length,4);
+  for(const game of games) assert.equal(gameUrl(game.path,base),base+game.path);
+  assert.throws(()=>gameUrl('https://example.org/',base));
+});

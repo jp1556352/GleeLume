@@ -46,7 +46,15 @@ try {
   await host.locator('#hud').waitFor();
   await host.waitForLoadState('networkidle');
   await shot(host,'courtyard');
-  assert.equal(await host.locator('a:not([href="../"])').count(),0);
+  await click('gamesShortcut');
+  for(const [name,path] of [['Clue & Seek','clue-and-seek/'],['Market Basket','market-basket/'],['Rise & Roll','Rise_and_Roll/'],['Slide & Solve','slide-and-solve/']]) {
+    await host.locator('#gameChoices button').getByText(name,{exact:true}).click();
+    await host.locator('#gameQR svg').waitFor();
+    assert.equal(await host.locator('#gameDirect').getAttribute('href'),origin+'/'+path);
+    assert.equal((await host.request.get(origin+'/'+path)).status(),200);
+  }
+  await audit(host,'Game QR');
+  await click('gamesBack');
   await audit(host,'Walk');
   const start=await map();
   await audit(host,'Map');
