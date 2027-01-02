@@ -5,7 +5,8 @@ export const games = Object.freeze([
   {name:'Clue & Seek',path:'clue-and-seek/'},
   {name:'Market Basket',path:'market-basket/'},
   {name:'Rise & Roll',path:'Rise_and_Roll/'},
-  {name:'Slide & Solve',path:'slide-and-solve/'}
+  {name:'Slide & Solve',path:'slide-and-solve/'},
+  {name:'Territory Workshop',path:'territory-workshop/'}
 ]);
 export function gameUrl(path,base=new URL('../',import.meta.url)) {
   if(!games.some(game=>game.path===path)) throw Error('Unknown game');

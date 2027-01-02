@@ -36,7 +36,7 @@ test('the real estate has clear instant travel points and a continuous guided ro
   nav.tour();
   const visited=new Set();
   const rest={forward:0,strafe:0,turn:0,lookX:0,lookY:0};
-  for(let i=0;i<24000&&nav.mode;i++) {
+  for(let i=0;i<36000&&nav.mode;i++) {
     const cmd=nav.guide(1/60);
     walk(p,cmd||rest,1/60,physics,defaults);
     for(const site of destinations) if(inside(p,site)) visited.add(site.id);
@@ -66,7 +66,7 @@ test('phone steps cover each estate path and wait for more input at partial prog
       advance(2);
       assert.ok(Math.hypot(p.x-at[0],p.z-at[1])<.01);
       nav.phone(site,site.steps);
-      advance(90);
+      advance(150);
       assert.equal(nav.mode,'');
       assert.ok(inside(p,site),JSON.stringify({site:site.id,p}));
       const end=site.path.at(-1);
@@ -74,7 +74,7 @@ test('phone steps cover each estate path and wait for more input at partial prog
     }
     nav.tour();
     // Allow the full estate loop at the slowest pace, including turns and stops.
-    advance(600);
+    advance(900);
     assert.equal(nav.mode,'');
     assert.ok(Math.hypot(p.x,p.z-10)<.3,JSON.stringify(p));
   }
@@ -83,7 +83,7 @@ test('phone steps cover each estate path and wait for more input at partial prog
 test('game QR links resolve within the deployed project and reject unknown paths',async()=>{
   const {games,gameUrl}=await import('../walkabout/game-qr.mjs');
   const base='https://example.github.io/GleeLume/';
-  assert.equal(games.length,4);
+  assert.equal(games.length,5);
   for(const game of games) assert.equal(gameUrl(game.path,base),base+game.path);
   assert.throws(()=>gameUrl('https://example.org/',base));
 });

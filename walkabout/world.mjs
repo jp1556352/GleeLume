@@ -44,6 +44,12 @@ export const destinations=Object.freeze([
     description:'Stroll across all 100 squares among snakes and ladders.',
     x:0,z:34,rotation:pi,width:22,depth:22,floor:'tile',direction:'south',pitch:-.33,
     steps:45,icon:'⚄',decor:['snakes','ladders'],props:['die']
+  }),
+  attraction({
+    id:'territories',gameId:'territory-workshop',name:'Estate territory gardens',model:'territories',interior:null,
+    description:'Explore miniature orchard plots, farmland and village gardens.',
+    x:-33,z:-57,rotation:pi/2,width:16,depth:16,floor:'stone',direction:'northwest',setback:6,
+    via:[[-5,5],[-5,0],[-19,0],[-19,-35]],steps:45,icon:'▦',decor:['plots','miniature houses'],props:[]
   })
 ]);
 export const destinationForDirection=direction=>destinations.find(p=>p.direction===direction);
@@ -57,7 +63,7 @@ export const landmarks=[
   {id:'view',name:'Lily pond view',marker:{x:54,z:-48,yaw:pi*.75}},
   {id:'gallery',name:'Hall gallery',marker:{x:0,z:-41.05,y:4.1,yaw:pi,pitch:-.34}}
 ];
-export const reserved=[{x:-33,z:-57,width:20,depth:18},{x:24,z:55,width:20,depth:18}];
+export const reserved=[{x:24,z:55,width:20,depth:18}];
 
 export function validate(sites,builders,hasAsset=()=>true) {
   const ids=new Set(),games=new Set();

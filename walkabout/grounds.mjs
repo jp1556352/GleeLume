@@ -13,7 +13,7 @@ export const walks = [
   [[-19, -35], [-19, 34]],
   [[-19, -19], [19, -19], [19, 19], [-19, 19]],
   [[-19, -35], [-39, -35], [-50, -35], [-50, -23], [-43, -15], [-43, -3], [-54, -3]],
-  [[-19, -35], [-19, -57], [-22, -57]],
+  [[-19, -35], [-19, -57], [-31, -57]],
   [[-50, -35], [-63, -41], [-69, -28], [-66, -15], [-62, -3], [-54, -3]],
   [[-43, -3], [-43, 16], [-49, 31], [-49, 42], [-40, 49], [-26, 43], [-19, 34]],
   [[-19, 34], [-37, 34], [-49, 31], [-62, 23], [-70, 36], [-65, 55], [-48, 64], [-40, 49]],
@@ -220,6 +220,7 @@ function formalGardens(b, plants, random) {
   post(b,4.12,8.05,signs);
   post(b,-4.12,-8.05,signs);
   post(b,-15.23,-22.18,[['Orchard','←'],['Shop lane','↓']]);
+  post(b,-16.6,-54,[['Territory gardens','←']]);
   post(b,-15.38,22.14,[['Woodland','↓'],['Courtyard','↑']]);
   post(b,23.13,-16.1,[['Lily pond','→'],['Viewpoint','→']]);
   post(b,23.41,16.05,[['Lake walk','→'],['Courtyard','←']]);
@@ -490,6 +491,7 @@ function woodland(b,plants,random) {
   function clear(x,z) {
     if(Math.abs(x)<2.6 || Math.abs(x)<39 && Math.abs(z)<44) return false;
     if(x<-37 && x>-63 && z<1 && z>-47) return false;
+    if(Math.abs(x+33)<11 && Math.abs(z+57)<10) return false;
     if(reserved.some(r=>Math.abs(x-r.x)<r.width/2+1 && Math.abs(z-r.z)<r.depth/2+1)) return false;
     if(Math.abs(x-53)<16 && Math.abs(z-25)<14 || Math.abs(x-46)<11 && Math.abs(z+30)<12) return false;
     if(Math.abs(x-51)<8 && Math.abs(z+48)<6 || Math.abs(x+49)<5 && Math.abs(z-42)<5) return false;
