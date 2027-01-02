@@ -220,7 +220,7 @@ function formalGardens(b, plants, random) {
   post(b,4.12,8.05,signs);
   post(b,-4.12,-8.05,signs);
   post(b,-15.23,-22.18,[['Orchard','←'],['Shop lane','↓']]);
-  post(b,-16.6,-54,[['Territory gardens','←']]);
+  post(b,-14.8,-54,[['Territory gardens','←']]);
   post(b,-15.38,22.14,[['Woodland','↓'],['Courtyard','↑']]);
   post(b,23.13,-16.1,[['Lily pond','→'],['Viewpoint','→']]);
   post(b,23.41,16.05,[['Lake walk','→'],['Courtyard','←']]);

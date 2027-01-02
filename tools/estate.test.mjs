@@ -59,7 +59,7 @@ test('phone steps cover each estate path and wait for more input at partial prog
       advance(2);
       assert.equal(p.z,10);
       nav.phone(site,10);
-      advance(30);
+      advance(60);
       assert.equal(nav.mode,'phone');
       const at=[p.x,p.z];
       assert.ok(Math.hypot(p.x,p.z-10)>2,site.id);
